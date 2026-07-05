@@ -1471,7 +1471,7 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                                     <span className="text-xs font-semibold">{tmpl.name}</span>
                                     <span className="text-[10px] text-slate-500 mt-0.5 truncate max-w-[85%]">{tmpl.description}</span>
                                   </button>
-                                  {tmpl.id !== "default" && (
+                                  {tmpl.id !== "default" && tmpl.id !== "kkn_p3" && (
                                     <button
                                       type="button"
                                       onClick={(e) => handleDeleteTemplate(tmpl.id, e)}

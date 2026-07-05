@@ -2,14 +2,11 @@
 
 import { useActionState, startTransition, useState, useEffect } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { SubmitLoginForm } from "./actions/actions"
 import { authClient } from "@/lib/auth-client"
 import { useLanguage } from "@/components/providers/LanguageProvider"
 
 export default function Login() {
-  const router = useRouter()
-  const { data: session, isPending: isSessionPending } = authClient.useSession()
   const [state, formAction, isPending] = useActionState(SubmitLoginForm, null)
   const [oauthError, setOauthError] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -17,14 +14,13 @@ export default function Login() {
   const { t } = useLanguage()
 
   useEffect(() => {
-    if (session) {
-      router.push("/wallets")
+    if (state?.success) {
+      window.location.href = "/wallets"
     }
-  }, [session, router])
+  }, [state])
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      // Clear the invitation code cookie on login page load to prevent registering from the login page via OAuth
       document.cookie = "invitation_code=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure"
 
       const params = new URLSearchParams(window.location.search)
@@ -61,17 +57,6 @@ export default function Login() {
     }
   }, [t])
 
-  if (isSessionPending) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-950 text-slate-100">
-        <span className="loading loading-spinner loading-lg text-[#8B85D4]" />
-      </main>
-    )
-  }
-
-  if (session) {
-    return null
-  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()

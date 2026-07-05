@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { authClient, useSessionOfflineSafe } from '@/lib/auth-client'
@@ -22,7 +22,6 @@ const line3Variants = {
 
 export default function Navbar() {
   const pathname = usePathname()
-  const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const { data: session } = useSessionOfflineSafe()
   const isLoggedIn = !!session
@@ -36,26 +35,19 @@ export default function Navbar() {
   ]
 
   const handleLogout = async () => {
+    // Clear local storage and cookies immediately before the async call
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("last_logged_in_user_id")
+      localStorage.removeItem("cached_session")
+      document.cookie = "logged_in=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure"
+    }
     try {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("last_logged_in_user_id")
-        localStorage.removeItem("cached_session")
-        document.cookie = "logged_in=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure"
-      }
-      await authClient.signOut({
-        fetchOptions: {
-          onSuccess: () => {
-            router.push("/login")
-          }
-        }
-      })
+      await authClient.signOut()
     } catch (err) {
       console.error("Sign out failed:", err)
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("last_logged_in_user_id")
-        localStorage.removeItem("cached_session")
-        document.cookie = "logged_in=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax; Secure"
-      }
+    } finally {
+      // Always do a hard redirect so all in-memory React state (including
+      // the cached session in useSessionOfflineSafe) is wiped on navigation.
       window.location.href = "/login"
     }
   }

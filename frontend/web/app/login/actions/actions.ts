@@ -1,9 +1,6 @@
 "use server"
 
-import { redirect } from "next/navigation"
 import { cookies, headers } from "next/headers"
-import { LoginUser } from "@/app/api/user/user"
-import { LoginPayload } from "@/app/api/user/payloads"
 import { auth } from "@/app/api/auth/auth"
 
 export interface LoginState {
@@ -19,25 +16,17 @@ export async function SubmitLoginForm(prevState: LoginState | null, formData: Fo
     return { error: "Please enter your email and password." }
   }
 
-  let success = false
   try {
-    const response = await auth.api.signInEmail({
-      body: {
-        email,
-        password,
-      },
+    await auth.api.signInEmail({
+      body: { email, password },
       headers: await headers(),
     })
-    success = true
   } catch (error: any) {
     return { error: error.message || "Invalid credentials. Please try again." }
   }
 
-  if (success) {
-    const cookieStore = await cookies()
-    cookieStore.set("logged_in", "true", { path: "/" })
-    redirect("/wallets")
-  }
+  const cookieStore = await cookies()
+  cookieStore.set("logged_in", "true", { path: "/" })
 
-  return {}
+  return { success: true }
 }

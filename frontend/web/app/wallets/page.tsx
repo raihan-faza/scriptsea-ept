@@ -35,6 +35,10 @@ type Wallet = {
 export default function Wallets() {
   const { data: session } = authClient.useSession()
   const userId = useUserId()
+  // Use live session user id as fallback for userId from localStorage,
+  // so the fetch fires even right after a fresh manual login before
+  // localStorage has been seeded by useUserId's effect.
+  const effectiveUserId = userId || session?.user?.id || ''
   const { locale, t } = useLanguage()
   const [wallets, setWallets] = useState<Wallet[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -53,7 +57,7 @@ export default function Wallets() {
   const [isMyRequestsLoading, setIsMyRequestsLoading] = useState(false)
 
   useEffect(() => {
-    if (!userId || !db) return
+    if (!effectiveUserId || !db) return
 
     async function fetchWallets() {
       setIsLoading(true)
@@ -85,12 +89,12 @@ export default function Wallets() {
         })(),
       })
 
-      // Use outer scope userId
+      // Use outer scope effectiveUserId
       try {
         // 1. Load from RxDB first → render cached data immediately
         if (db) {
           const walletRepo = createWalletRepository(db)
-          const localWallets = await walletRepo.findAll(userId)
+          const localWallets = await walletRepo.findAll(effectiveUserId)
           console.log("localWallets", localWallets)
           if (localWallets.length > 0) {
             setWallets(localWallets.map(normalizeWallet))
@@ -113,7 +117,7 @@ export default function Wallets() {
                     const walletRes = await GetWallet(id)
                     const members = walletRes?.members ?? []
                     const count = Array.isArray(members) ? members.length : 0
-                    const currentUserId = userId || 'offline-user'
+                    const currentUserId = effectiveUserId || 'offline-user'
                     const currentUserMember = Array.isArray(members) ? members.find((m: any) => String(m.user_id ?? m.userId) === String(currentUserId)) : null
                     const currentUserAllocationLimit = currentUserMember ? (currentUserMember.allocation_limit ?? currentUserMember.allocation ?? 0) : 0
                     const currentUserAllocationUsed = currentUserMember ? (currentUserMember.allocation_used ?? currentUserMember.allocation_used ?? 0) : 0
@@ -148,13 +152,13 @@ export default function Wallets() {
                   updated_at: item.updated_at ?? new Date().toISOString(),
                 })
 
-                if (userId) {
+                if (effectiveUserId) {
                   const walletMemberRepo = createWalletMemberRepository(db)
                   await walletMemberRepo.upsert({
                     wallet_id: id,
-                    user_id: userId,
+                    user_id: effectiveUserId,
                     username: session?.user?.name ?? session?.user?.email ?? 'User',
-                    role: item.owner_id === userId ? 'Owner' : 'Member',
+                    role: item.owner_id === effectiveUserId ? 'Owner' : 'Member',
                     allocation_limit: item.available_balance ?? 0,
                     allocation_used: 0,
                     created_at: item.created_at ?? new Date().toISOString(),
@@ -171,10 +175,10 @@ export default function Wallets() {
               }
 
               // 3c. Prune stale synced local caches (server-side deletions)
-              await walletRepo.deleteSyncedNotInList(serverIds, userId)
+              await walletRepo.deleteSyncedNotInList(serverIds, effectiveUserId)
 
               // 4. Re-render from reconciled RxDB
-              const reconciled = await walletRepo.findAll(userId)
+              const reconciled = await walletRepo.findAll(effectiveUserId)
               setWallets(reconciled.map(normalizeWallet))
             }
           } catch (apiErr) {
@@ -195,7 +199,7 @@ export default function Wallets() {
               try {
                 const members = await GetWalletMembers(id)
                 const count = Array.isArray(members) ? members.length : 0
-                const currentUserId = userId || 'offline-user'
+                const currentUserId = effectiveUserId || 'offline-user'
                 const currentUserMember = Array.isArray(members) ? members.find((m: any) => String(m.user_id ?? m.userId) === String(currentUserId)) : null
                 const currentUserAllocationLimit = currentUserMember ? (currentUserMember.allocation_limit ?? currentUserMember.allocation ?? 0) : 0
                 const currentUserAllocationUsed = currentUserMember ? (currentUserMember.allocation_used ?? currentUserMember.allocation_used ?? 0) : 0
@@ -218,7 +222,7 @@ export default function Wallets() {
     }
 
     fetchWallets()
-  }, [userId, db])
+  }, [effectiveUserId, db])
 
   // Fetch pending join requests for owned wallets
   useEffect(() => {
