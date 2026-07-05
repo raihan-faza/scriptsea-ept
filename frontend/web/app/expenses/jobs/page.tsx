@@ -217,7 +217,7 @@ export default function LLMJobsPage() {
                 <div className="md:absolute md:left-4 sm:left-6 lg:left-8 md:top-10 z-40 mb-6 md:mb-0">
                     <button
                         type="button"
-                        onClick={() => router.back()}
+                        onClick={() => router.push("/expenses")}
                         className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-800 bg-slate-900/90 text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:border-cyan-400 hover:bg-cyan-500 hover:text-slate-950 shadow-sm shadow-slate-950/20"
                         title={t('jobsBack')}
                         aria-label="Back to previous page"

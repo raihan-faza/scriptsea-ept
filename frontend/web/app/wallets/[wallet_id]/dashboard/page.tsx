@@ -823,8 +823,8 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
       {/* Toast Alert */}
       {toastMessage && (
         <div className={`fixed top-4 left-1/2 z-50 -translate-x-1/2 flex max-w-[90vw] gap-2.5 sm:gap-3 items-center rounded-xl sm:rounded-2xl border px-4 py-3 text-xs sm:text-sm shadow-xl backdrop-blur duration-300 ${toastType === "success"
-            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-            : "border-red-500/30 bg-red-500/10 text-red-400"
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+          : "border-red-500/30 bg-red-500/10 text-red-400"
           }`}>
           {toastType === "success" ? (
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0">
@@ -839,8 +839,8 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
           <button
             onClick={() => setToastMessage(null)}
             className={`ml-1 sm:ml-2 rounded-lg p-0.5 transition-all ${toastType === "success"
-                ? "text-emerald-400/70 hover:bg-emerald-500/20 hover:text-emerald-400"
-                : "text-red-400/70 hover:bg-red-500/20 hover:text-red-400"
+              ? "text-emerald-400/70 hover:bg-emerald-500/20 hover:text-emerald-400"
+              : "text-red-400/70 hover:bg-red-500/20 hover:text-red-400"
               }`}
             aria-label="Close message"
           >
@@ -1152,12 +1152,7 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                             <path
                               strokeLinecap="round"
                               strokeLinejoin="round"
-                              d="m22 10.5-2.6-2.6M17 19.5l-6-6-6 6"
-                            />
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              d="M22 10.5h-9a2 2 0 0 0-2 2v9m13-11v11a2 2 0 0 1-2 2h-9m11-13-2.6 2.6"
+                              d="M22 10.5h-6m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM4 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 10.374 21c-2.331 0-4.512-.645-6.374-1.766Z"
                             />
                           </svg>
                         </button>
@@ -1379,9 +1374,9 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                   </div>
                   <div>
                     <h4 className="text-base sm:text-lg font-bold text-white">Report Generated Successfully!</h4>
-                    <p className="text-[10px] sm:text-xs text-slate-400 mt-1 sm:mt-1.5 break-all font-mono bg-slate-950/60 p-2 rounded-lg border border-slate-800/80 max-w-full inline-block">
+                    {/* <p className="text-[10px] sm:text-xs text-slate-400 mt-1 sm:mt-1.5 break-all font-mono bg-slate-950/60 p-2 rounded-lg border border-slate-800/80 max-w-full inline-block">
                       {generatedReport.filename}
-                    </p>
+                    </p> */}
                     {generatedReport.expires_at && (
                       <p className="text-[9px] sm:text-[10px] text-amber-400 mt-1.5">
                         Link expires at: {new Date(generatedReport.expires_at).toLocaleString()}

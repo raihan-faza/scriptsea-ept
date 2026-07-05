@@ -164,7 +164,6 @@ export function buildKknTemplateData(
   const biaya_pulsa: Expense[] = [];
   const biaya_lain_lain: Expense[] = [];
 
-  // Group all expenses first
   for (const exp of expenses) {
     const searchText = `${exp?.expenseName ?? ""} ${exp?.expenseDetails ?? ""}`;
     if (matchesKeywords(searchText, honorariumKeywords)) {
@@ -178,7 +177,6 @@ export function buildKknTemplateData(
     }
   }
 
-  // Sort each group internally by date
   const sortByDate = (a: Expense, b: Expense) => {
     return new Date(a.date ?? "").getTime() - new Date(b.date ?? "").getTime();
   };
@@ -188,12 +186,22 @@ export function buildKknTemplateData(
   biaya_pulsa.sort(sortByDate);
   biaya_lain_lain.sort(sortByDate);
 
-  // Maintain global counters for sequential Saldo and No
   let currentSaldo = initialSaldo;
-  let noCounter = 2; // Row 1 is reserved for initial Penerimaan in the template
+  let noCounter = 2;
   let notaCounter = 1;
 
-  const buku_kas: KknExpenseRow[] = [];
+  const openingRow: KknExpenseRow = {
+    no: 1,
+    tanggal: "",
+    uraian: "Saldo Awal",
+    no_nota: "-",
+    penerimaan: initialSaldo,
+    pengeluaran: "-",
+    jumlah: initialSaldo,
+    saldo: initialSaldo,
+  };
+
+  const buku_kas: KknExpenseRow[] = [openingRow];
   let total_honorarium = 0;
   let total_pengiriman = 0;
   let total_pulsa = 0;
@@ -201,7 +209,6 @@ export function buildKknTemplateData(
 
   const processCategory = (categoryExpenses: Expense[], outArray: KknExpenseRow[], addTotal: (num: number) => void) => {
     if (categoryExpenses.length === 0) {
-      // Dummy row for empty category so the template header isn't stranded
       outArray.push({
         no: "",
         tanggal: "",
@@ -210,7 +217,7 @@ export function buildKknTemplateData(
         penerimaan: "",
         pengeluaran: "",
         jumlah: "",
-        saldo: currentSaldo, // Carry over the balance so it doesn't look wrong
+        saldo: "", // nanti kalau hasilnya salah, cek ini okokokoko 
       });
       return;
     }
@@ -219,6 +226,7 @@ export function buildKknTemplateData(
       console.log("expenseAmountBeforeFormat", exp.amount);
       const pengeluaran = Number(exp.amount) || 0;
       console.log("expenseAmountAfterFormat", pengeluaran);
+      // Saldo = previous saldo - current expense
       currentSaldo -= pengeluaran;
       addTotal(pengeluaran);
 
@@ -227,9 +235,9 @@ export function buildKknTemplateData(
         tanggal: formatIndonesianDate(exp.date ?? ""),
         uraian: exp.expenseName ?? "",
         no_nota: receiptPattern ? `${receiptPattern}-${notaCounter.toString().padStart(3, '0')}` : "-",
-        penerimaan: "-", // Expenses always have "-" in Penerimaan
+        penerimaan: "-",
         pengeluaran,
-        jumlah: pengeluaran, // Fallback in case template still uses ${jumlah}
+        jumlah: pengeluaran,
         saldo: currentSaldo,
       };
 
@@ -244,13 +252,14 @@ export function buildKknTemplateData(
   const pulsaOut: KknExpenseRow[] = [];
   const lainLainOut: KknExpenseRow[] = [];
 
-  // Process in the EXACT order they appear in the template to ensure monotonic counters
   processCategory(honorarium, honorariumOut, (val) => total_honorarium += val);
   processCategory(biaya_pengiriman, pengirimanOut, (val) => total_pengiriman += val);
   processCategory(biaya_pulsa, pulsaOut, (val) => total_pulsa += val);
   processCategory(biaya_lain_lain, lainLainOut, (val) => total_lain_lain += val);
 
   return {
+    initial_balance: initialSaldo,
+    initial_saldo: initialSaldo,
     buku_kas,
     honorarium: honorariumOut,
     biaya_pengiriman: pengirimanOut,
@@ -346,14 +355,12 @@ export class ReportUsecase {
     const walletResponse = await this.getWallet({ walletId: request.walletId }, metadata);
     const wallet = walletResponse.wallet;
 
-    // Reverse math to get Penerimaan (Initial Budget)
     let totalAllExpenses = 0;
     for (const exp of allExpenses) {
       totalAllExpenses += Number(exp.amount);
     }
-    const initialProjectBudget = Number(wallet.totalBalance) + totalAllExpenses;
+    const initialProjectBudget = Number(wallet.totalBalance);
 
-    // Filter expenses by date_start and date_end
     const startDate = new Date(request.dateStart);
     const endDate = new Date(request.dateEnd);
     endDate.setHours(23, 59, 59, 999);
@@ -370,7 +377,7 @@ export class ReportUsecase {
       }
     }
 
-    const initialSaldoForReport = initialProjectBudget - expensesBeforeStart;
+    // const initialSaldoForReport = initialProjectBudget - expensesBeforeStart;
 
     // 3. Build template data and fill the correct sheet
     const template = new XlsxTemplate(templateBuffer);
@@ -393,7 +400,7 @@ export class ReportUsecase {
         pengirimanKw,
         pulsaKw,
         receiptPattern,
-        initialSaldoForReport
+        initialProjectBudget
       );
       console.dir(kknData, { depth: null, colors: true });
       template.substitute("Sheet1", kknData);

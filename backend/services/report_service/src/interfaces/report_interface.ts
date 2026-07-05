@@ -50,6 +50,8 @@ export interface KknExpenseRow {
 
 /** Top-level data object fed into the KKN P-3 xlsx-template */
 export interface KknTemplateData {
+  initial_balance: number;
+  initial_saldo: number;
   buku_kas: KknExpenseRow[];
   honorarium: KknExpenseRow[];
   biaya_pengiriman: KknExpenseRow[];

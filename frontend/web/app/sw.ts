@@ -23,7 +23,7 @@ const serwist = new Serwist({
         plugins: [
           new ExpirationPlugin({
             maxEntries: 32,
-            maxAgeSeconds: 24 * 60 * 60, // 24 hours
+            maxAgeSeconds: 7 * 24 * 60 * 60, // 7 kali 24 jam aka 1 minggu
           }),
         ],
       }),

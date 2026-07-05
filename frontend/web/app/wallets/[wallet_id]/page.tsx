@@ -357,7 +357,7 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
                 <div className="mb-4 sm:mb-6 flex justify-start">
                     <button
                         type="button"
-                        onClick={() => router.back()}
+                        onClick={() => router.push("/wallets")}
                         className="inline-flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-slate-700 bg-slate-900/95 text-slate-100 transition duration-300 hover:-translate-y-0.5 hover:border-cyan-400 hover:bg-cyan-500 hover:text-slate-950 shadow-sm shadow-slate-950/20"
                         aria-label="Back to previous page"
                     >
