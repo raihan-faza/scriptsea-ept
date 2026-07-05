@@ -5,16 +5,20 @@ import (
 	reportpb "github.com/raihan-faza/scriptsea-ept/backend/gateway/api-gateway/pb/report_service"
 )
 
-// ToGenerateReportRequest maps the HTTP input DTO and userID to pb.GenerateReportRequest.
 func ToGenerateReportRequest(userID string, input dto.GenerateReportInput) *reportpb.GenerateReportRequest {
 	return &reportpb.GenerateReportRequest{
-		UserId:       userID,
-		WalletId:     input.WalletID,
-		DateStart:    input.DateStart,
-		DateEnd:      input.DateEnd,
-		TemplateName: input.TemplateName,
+		UserId:             userID,
+		WalletId:           input.WalletID,
+		DateStart:          input.DateStart,
+		DateEnd:            input.DateEnd,
+		TemplateName:       input.TemplateName,
+		HonorariumKeywords: input.HonorariumKeywords,
+		PengirimanKeywords: input.PengirimanKeywords,
+		PulsaKeywords:      input.PulsaKeywords,
+		ReceiptPattern:     input.ReceiptPattern,
 	}
 }
+
 
 // ToGenerateReportResponseDTO maps pb.GenerateReportResponse to the HTTP response DTO.
 func ToGenerateReportResponseDTO(p *reportpb.GenerateReportResponse) dto.GenerateReportResponseDTO {

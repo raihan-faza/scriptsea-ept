@@ -27,6 +27,10 @@ export interface GenerateReportRequest {
   dateStart: string;
   dateEnd: string;
   templateName: string;
+  honorariumKeywords: string[];
+  pengirimanKeywords: string[];
+  pulsaKeywords: string[];
+  receiptPattern: string;
 }
 
 export interface GenerateReportResponse {
@@ -70,7 +74,17 @@ export interface ListTemplatesResponse {
 }
 
 function createBaseGenerateReportRequest(): GenerateReportRequest {
-  return { userId: "", walletId: "", dateStart: "", dateEnd: "", templateName: "" };
+  return {
+    userId: "",
+    walletId: "",
+    dateStart: "",
+    dateEnd: "",
+    templateName: "",
+    honorariumKeywords: [],
+    pengirimanKeywords: [],
+    pulsaKeywords: [],
+    receiptPattern: "",
+  };
 }
 
 export const GenerateReportRequest: MessageFns<GenerateReportRequest> = {
@@ -89,6 +103,18 @@ export const GenerateReportRequest: MessageFns<GenerateReportRequest> = {
     }
     if (message.templateName !== "") {
       writer.uint32(42).string(message.templateName);
+    }
+    for (const v of message.honorariumKeywords) {
+      writer.uint32(50).string(v!);
+    }
+    for (const v of message.pengirimanKeywords) {
+      writer.uint32(58).string(v!);
+    }
+    for (const v of message.pulsaKeywords) {
+      writer.uint32(66).string(v!);
+    }
+    if (message.receiptPattern !== "") {
+      writer.uint32(74).string(message.receiptPattern);
     }
     return writer;
   },
@@ -140,6 +166,38 @@ export const GenerateReportRequest: MessageFns<GenerateReportRequest> = {
           message.templateName = reader.string();
           continue;
         }
+        case 6: {
+          if (tag !== 50) {
+            break;
+          }
+
+          message.honorariumKeywords.push(reader.string());
+          continue;
+        }
+        case 7: {
+          if (tag !== 58) {
+            break;
+          }
+
+          message.pengirimanKeywords.push(reader.string());
+          continue;
+        }
+        case 8: {
+          if (tag !== 66) {
+            break;
+          }
+
+          message.pulsaKeywords.push(reader.string());
+          continue;
+        }
+        case 9: {
+          if (tag !== 74) {
+            break;
+          }
+
+          message.receiptPattern = reader.string();
+          continue;
+        }
       }
       if ((tag & 7) === 4 || tag === 0) {
         break;
@@ -176,6 +234,26 @@ export const GenerateReportRequest: MessageFns<GenerateReportRequest> = {
         : isSet(object.template_name)
         ? globalThis.String(object.template_name)
         : "",
+      honorariumKeywords: globalThis.Array.isArray(object?.honorariumKeywords)
+        ? object.honorariumKeywords.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.honorarium_keywords)
+        ? object.honorarium_keywords.map((e: any) => globalThis.String(e))
+        : [],
+      pengirimanKeywords: globalThis.Array.isArray(object?.pengirimanKeywords)
+        ? object.pengirimanKeywords.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.pengiriman_keywords)
+        ? object.pengiriman_keywords.map((e: any) => globalThis.String(e))
+        : [],
+      pulsaKeywords: globalThis.Array.isArray(object?.pulsaKeywords)
+        ? object.pulsaKeywords.map((e: any) => globalThis.String(e))
+        : globalThis.Array.isArray(object?.pulsa_keywords)
+        ? object.pulsa_keywords.map((e: any) => globalThis.String(e))
+        : [],
+      receiptPattern: isSet(object.receiptPattern)
+        ? globalThis.String(object.receiptPattern)
+        : isSet(object.receipt_pattern)
+        ? globalThis.String(object.receipt_pattern)
+        : "",
     };
   },
 
@@ -196,6 +274,18 @@ export const GenerateReportRequest: MessageFns<GenerateReportRequest> = {
     if (message.templateName !== "") {
       obj.templateName = message.templateName;
     }
+    if (message.honorariumKeywords?.length) {
+      obj.honorariumKeywords = message.honorariumKeywords;
+    }
+    if (message.pengirimanKeywords?.length) {
+      obj.pengirimanKeywords = message.pengirimanKeywords;
+    }
+    if (message.pulsaKeywords?.length) {
+      obj.pulsaKeywords = message.pulsaKeywords;
+    }
+    if (message.receiptPattern !== "") {
+      obj.receiptPattern = message.receiptPattern;
+    }
     return obj;
   },
 
@@ -209,6 +299,10 @@ export const GenerateReportRequest: MessageFns<GenerateReportRequest> = {
     message.dateStart = object.dateStart ?? "";
     message.dateEnd = object.dateEnd ?? "";
     message.templateName = object.templateName ?? "";
+    message.honorariumKeywords = object.honorariumKeywords?.map((e) => e) || [];
+    message.pengirimanKeywords = object.pengirimanKeywords?.map((e) => e) || [];
+    message.pulsaKeywords = object.pulsaKeywords?.map((e) => e) || [];
+    message.receiptPattern = object.receiptPattern ?? "";
     return message;
   },
 };

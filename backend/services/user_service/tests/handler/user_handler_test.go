@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	handler "github.com/raihan-faza/scriptsea-ept/backend/services/user_service/internal/handler/grpc"
@@ -206,6 +208,153 @@ func TestHandler_DeleteUser(t *testing.T) {
 			} else {
 				require.NoError(t, err)
 				assert.True(t, resp.Success)
+			}
+		})
+	}
+}
+
+// =============================================================================
+// GetUser
+// =============================================================================
+
+func TestHandler_GetUser(t *testing.T) {
+	tests := map[string]struct {
+		req       *pb.GetUserRequest
+		mockSetup func(mock *mocks.MockUserUsecase)
+		wantErr   bool
+	}{
+		"success": {
+			req: &pb.GetUserRequest{UserId: "user-uuid-007"},
+			mockSetup: func(mock *mocks.MockUserUsecase) {
+				mock.EXPECT().
+					GetUser(gomock.Any(), "user-uuid-007").
+					Return(&pb.GetUserResponse{Success: true}, nil).
+					Times(1)
+			},
+			wantErr: false,
+		},
+		"usecase error": {
+			req: &pb.GetUserRequest{UserId: "ghost-user"},
+			mockSetup: func(mock *mocks.MockUserUsecase) {
+				mock.EXPECT().
+					GetUser(gomock.Any(), "ghost-user").
+					Return(nil, errors.New("record not found")).
+					Times(1)
+			},
+			wantErr: true,
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			defer ctrl.Finish()
+
+			mockUC := mocks.NewMockUserUsecase(ctrl)
+			tc.mockSetup(mockUC)
+
+			h := handler.NewUserHandler(mockUC)
+			resp, err := h.GetUser(context.Background(), tc.req)
+
+			if tc.wantErr {
+				assert.Error(t, err)
+				assert.Nil(t, resp)
+			} else {
+				require.NoError(t, err)
+				assert.True(t, resp.Success)
+			}
+		})
+	}
+}
+
+// =============================================================================
+// mapUserError — branch coverage
+// =============================================================================
+
+func TestMapUserError(t *testing.T) {
+	tests := map[string]struct {
+		name         string
+		req          *pb.GetUserRequest
+		mockSetup    func(mock *mocks.MockUserUsecase)
+		wantErr      bool
+		errContains  string
+	}{
+		"nil error – no error propagated": {
+			req: &pb.GetUserRequest{UserId: "uid-1"},
+			mockSetup: func(mock *mocks.MockUserUsecase) {
+				mock.EXPECT().
+					GetUser(gomock.Any(), "uid-1").
+					Return(&pb.GetUserResponse{Success: true}, nil).
+					Times(1)
+			},
+			wantErr: false,
+		},
+		"unauthorized branch": {
+			req: &pb.GetUserRequest{UserId: "uid-2"},
+			mockSetup: func(mock *mocks.MockUserUsecase) {
+				mock.EXPECT().
+					GetUser(gomock.Any(), "uid-2").
+					Return(nil, errors.New("unauthorized access")).
+					Times(1)
+			},
+			wantErr:     true,
+			errContains: "unauthorized",
+		},
+		"not found branch": {
+			req: &pb.GetUserRequest{UserId: "uid-3"},
+			mockSetup: func(mock *mocks.MockUserUsecase) {
+				mock.EXPECT().
+					GetUser(gomock.Any(), "uid-3").
+					Return(nil, errors.New("record not found")).
+					Times(1)
+			},
+			wantErr:     true,
+			errContains: "not found",
+		},
+		"duplicate key branch": {
+			req: &pb.GetUserRequest{UserId: "uid-4"},
+			mockSetup: func(mock *mocks.MockUserUsecase) {
+				mock.EXPECT().
+					GetUser(gomock.Any(), "uid-4").
+					Return(nil, errors.New("23505: duplicate key value")).
+					Times(1)
+			},
+			wantErr:     true,
+			errContains: "already exists",
+		},
+		"already grpc status – passed through": {
+			req: &pb.GetUserRequest{UserId: "uid-6"},
+			mockSetup: func(mock *mocks.MockUserUsecase) {
+				mock.EXPECT().
+					GetUser(gomock.Any(), "uid-6").
+					Return(nil, status.Error(codes.NotFound, "already a grpc status error")).
+					Times(1)
+			},
+			wantErr:     true,
+			errContains: "already a grpc status error",
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			defer ctrl.Finish()
+
+			mockUC := mocks.NewMockUserUsecase(ctrl)
+			tc.mockSetup(mockUC)
+
+			h := handler.NewUserHandler(mockUC)
+			resp, err := h.GetUser(context.Background(), tc.req)
+
+			if tc.wantErr {
+				assert.Error(t, err)
+				assert.Nil(t, resp)
+				if tc.errContains != "" {
+					assert.ErrorContains(t, err, tc.errContains)
+				}
+			} else {
+				require.NoError(t, err)
+				assert.NotNil(t, resp)
 			}
 		})
 	}

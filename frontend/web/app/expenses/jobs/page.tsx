@@ -1,6 +1,8 @@
 "use client"
 
 import Navbar from "@/components/Navbar"
+import { useLanguage } from "@/components/providers/LanguageProvider"
+import LoadingSpinner from "@/components/ui/LoadingSpinner"
 import BackToTopButton from "@/components/BackToTopButton"
 import { useState, useEffect } from "react"
 import Link from "next/link"
@@ -99,6 +101,7 @@ export default function LLMJobsPage() {
     const { data: session } = authClient.useSession()
     const userId = session?.user?.id ?? ""
     const db = useDatabase()
+    const { locale, t } = useLanguage()
     const [jobs, setJobs] = useState<LLMJob[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -216,7 +219,7 @@ export default function LLMJobsPage() {
                         type="button"
                         onClick={() => router.back()}
                         className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-800 bg-slate-900/90 text-slate-300 transition duration-300 hover:-translate-y-0.5 hover:border-cyan-400 hover:bg-cyan-500 hover:text-slate-950 shadow-sm shadow-slate-950/20"
-                        title="Back"
+                        title={t('jobsBack')}
                         aria-label="Back to previous page"
                     >
                         <svg
@@ -234,18 +237,7 @@ export default function LLMJobsPage() {
 
                 {/* Page Title */}
                 <div className="mx-auto max-w-4xl text-center mb-10">
-                    <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cyan-400">AI Jobs</p>
-                    {/* <h1 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                        AI Extraction Tasks
-                    </h1> */}
-                    {/* <p className="mt-3 text-sm text-slate-300 sm:text-base">
-                        Monitor natural language expense extraction jobs and their real-time execution states.
-                    </p> */}
-                    {/* {isUsingMock && (
-                        <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-cyan-500/10 px-4 py-1.5 text-xs font-semibold text-cyan-300 ring-1 ring-cyan-400/20">
-                            <span>✨ Showing demo tasks (mock data)</span>
-                        </div>
-                    )} */}
+                    <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cyan-400">{t('jobsTitle')}</p>
                 </div>
 
                 {/* Tabs */}
@@ -257,7 +249,7 @@ export default function LLMJobsPage() {
                             : 'border-transparent text-slate-400 hover:text-slate-200'
                             }`}
                     >
-                        All Tasks ({jobs.length})
+                        {t('jobsTabAll')} ({jobs.length})
                     </button>
                     <button
                         onClick={() => setActiveTab('progress')}
@@ -266,7 +258,7 @@ export default function LLMJobsPage() {
                             : 'border-transparent text-slate-400 hover:text-slate-200'
                             }`}
                     >
-                        In Progress ({countJobs('progress')})
+                        {t('jobsTabProgress')} ({countJobs('progress')})
                     </button>
                     <button
                         onClick={() => setActiveTab('completed')}
@@ -275,7 +267,7 @@ export default function LLMJobsPage() {
                             : 'border-transparent text-slate-400 hover:text-slate-200'
                             }`}
                     >
-                        Completed ({countJobs('completed')})
+                        {t('jobsTabCompleted')} ({countJobs('completed')})
                     </button>
                     <button
                         onClick={() => setActiveTab('failed')}
@@ -284,29 +276,23 @@ export default function LLMJobsPage() {
                             : 'border-transparent text-slate-400 hover:text-slate-200'
                             }`}
                     >
-                        Failed ({countJobs('failed')})
+                        {t('jobsTabFailed')} ({countJobs('failed')})
                     </button>
                 </div>
 
                 {/* Job Cards list */}
                 <div className="space-y-3 sm:space-y-6">
                     {isLoading ? (
-                        Array.from({ length: 3 }).map((_, idx) => (
-                            <div key={idx} className="animate-pulse rounded-2xl sm:rounded-3xl border border-slate-800 bg-slate-900/90 p-4 sm:p-6 space-y-3 sm:space-y-4">
-                                <div className="flex items-center justify-between">
-                                    <div className="h-3 sm:h-4 w-24 sm:w-32 rounded bg-slate-700" />
-                                    <div className="h-5 sm:h-6 w-16 sm:w-20 rounded bg-slate-700" />
-                                </div>
-                                <div className="h-12 sm:h-16 rounded bg-slate-800" />
-                            </div>
-                        ))
+                        <div className="py-10">
+                            <LoadingSpinner message={t('jobsLoading')} fullPage={false} />
+                        </div>
                     ) : error ? (
                         <div className="flex flex-col items-center justify-center rounded-3xl border border-red-800/40 bg-red-900/10 py-12 gap-3 text-center">
                             <p className="text-red-400 font-medium">{error}</p>
                         </div>
                     ) : filteredJobs.length === 0 ? (
                         <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-800 bg-slate-900/50 py-16 text-center">
-                            <p className="text-slate-400">No tasks found matching this status.</p>
+                            <p className="text-slate-400">{t('jobsNoTasks')}</p>
                         </div>
                     ) : (
                         filteredJobs.map((job) => {
@@ -324,13 +310,13 @@ export default function LLMJobsPage() {
                                         <div>
                                             <span className="text-[10px] sm:text-xs font-mono text-slate-500">ID: {job.id}</span>
                                             <div className="text-[10px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1">
-                                                Created: {new Date(job.created_at).toLocaleString()}
+                                                {t('jobsCreated')}: {new Date(job.created_at).toLocaleString()}
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2 sm:gap-3">
                                             {job.retry_count > 0 && (
                                                 <span className="rounded-full bg-slate-800 px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-xs font-medium text-slate-400 ring-1 ring-slate-700">
-                                                    Retry: {job.retry_count}
+                                                    {t('jobsRetry')}: {job.retry_count}
                                                 </span>
                                             )}
                                             <span className={`rounded-full px-2.5 sm:px-3 py-0.5 sm:py-1 text-[10px] sm:text-xs font-semibold uppercase tracking-wider ${isSuccess ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/20' :
@@ -338,14 +324,17 @@ export default function LLMJobsPage() {
                                                     isProcessing ? 'bg-blue-500/15 text-blue-300 ring-1 ring-blue-400/20 animate-pulse' :
                                                         'bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/20 animate-pulse'
                                                 }`}>
-                                                {job.status}
+                                                {locale === 'id' && job.status === 'success' ? 'sukses' :
+                                                 locale === 'id' && job.status === 'pending' ? 'tertunda' :
+                                                 locale === 'id' && job.status === 'processing' ? 'diproses' :
+                                                 locale === 'id' && job.status === 'failed' ? 'gagal' : job.status}
                                             </span>
                                         </div>
                                     </div>
 
                                     {/* User Input Block */}
                                     <div className="mb-3 sm:mb-4">
-                                        <h3 className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-slate-400 mb-1.5 sm:mb-2">Input Text</h3>
+                                        <h3 className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-slate-400 mb-1.5 sm:mb-2">{t('jobsInputText')}</h3>
                                         <div className="rounded-xl sm:rounded-2xl bg-slate-950/80 p-2.5 sm:p-4 border border-slate-850 italic text-[11px] sm:text-sm text-slate-300">
                                             &ldquo;{job.user_input}&rdquo;
                                         </div>
@@ -355,13 +344,13 @@ export default function LLMJobsPage() {
                                     {isSuccess && job.expense_id && (
                                         <div className="mt-3 sm:mt-4 flex items-center justify-between rounded-xl sm:rounded-2xl bg-emerald-950/20 p-2.5 sm:p-4 border border-emerald-900/30">
                                             <div className="text-[11px] sm:text-sm text-emerald-300">
-                                                Successfully extracted and saved expense record.
+                                                {t('jobsExtractSuccess')}
                                             </div>
                                             <Link
                                                 href={`/expenses/${job.expense_id}`}
                                                 className="rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 px-3 sm:px-4 py-1 sm:py-1.5 text-[10px] sm:text-xs font-semibold text-emerald-300 transition ring-1 ring-emerald-400/20"
                                             >
-                                                View →
+                                                {t('jobsViewBtn')} →
                                             </Link>
                                         </div>
                                     )}
@@ -369,7 +358,7 @@ export default function LLMJobsPage() {
                                     {/* Error Details */}
                                     {job.error_message && (
                                         <div className="mt-3 sm:mt-4 rounded-xl sm:rounded-2xl bg-rose-950/20 p-2.5 sm:p-4 border border-rose-900/30 text-[11px] sm:text-sm text-rose-300">
-                                            <div className="font-semibold mb-0.5 sm:mb-1">Execution Failure:</div>
+                                            <div className="font-semibold mb-0.5 sm:mb-1">{t('jobsExecFailure')}:</div>
                                             <div className="font-mono text-[10px] sm:text-xs">{job.error_message}</div>
                                         </div>
                                     )}

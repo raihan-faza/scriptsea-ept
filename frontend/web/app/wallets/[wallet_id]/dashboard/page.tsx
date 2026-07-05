@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import Navbar from "@/components/Navbar"
 import { motion, AnimatePresence } from "framer-motion"
+import { useLanguage } from "@/components/providers/LanguageProvider"
 import { GenerateReport, UploadTemplate, DeleteTemplate, ListTemplates } from "@/app/api/report/report"
 import { useUserId } from "@/lib/auth-client"
 import {
@@ -29,7 +30,8 @@ import { createWalletMemberRepository } from "@/lib/db/repositories/wallet-membe
 import { GetUserProfile } from "@/app/api/user/user"
 
 const templates = [
-  { id: "default", name: "Default Template", description: "Standard list of expenses and categories" }
+  { id: "default", name: "Default Template", description: "Standard list of expenses and categories" },
+  { id: "kkn_p3", name: "KKN P-3 (Rekap Dana Bantuan)", description: "Format rekap penggunaan dana bantuan program KKN — otomatis mengelompokkan ke Honorarium, Biaya Pengiriman, Biaya Pulsa, dan Biaya Lain-lain" },
 ]
 
 export default function WalletDashboard({ params }: { params: Promise<{ wallet_id: string }> }) {
@@ -38,6 +40,7 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
   const userId = useUserId()
   const db = useDatabase()
   const router = useRouter()
+  const { locale, t } = useLanguage()
 
   // Deletion states
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
@@ -75,6 +78,12 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
   const [reportError, setReportError] = useState("")
   const [generatedReport, setGeneratedReport] = useState<{ download_url: string; filename: string; expires_at: string } | null>(null)
   const [isTemplateDropdownOpen, setIsTemplateDropdownOpen] = useState(false)
+
+  // KKN P-3 keyword states (comma-separated strings the user edits in the UI)
+  const [kknHonorariumKw, setKknHonorariumKw] = useState("honorarium, honor")
+  const [kknPengirimanKw, setKknPengirimanKw] = useState("pengiriman, kirim, ekspedisi, ongkir")
+  const [kknPulsaKw, setKknPulsaKw] = useState("pulsa, kuota, internet, data")
+  const [reportReceiptPattern, setReportReceiptPattern] = useState("PNB")
 
   const [customTemplates, setCustomTemplates] = useState<{ id: string; name: string; description: string }[]>([])
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
@@ -596,12 +605,24 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
     setReportError("")
 
     try {
-      const res = await GenerateReport({
+      const parseKw = (raw: string) =>
+        raw.split(",").map((s) => s.trim()).filter(Boolean)
+
+      const payload: Parameters<typeof GenerateReport>[0] = {
         wallet_id,
         date_start: reportStartDate,
         date_end: reportEndDate,
         template_name: reportTemplate,
-      })
+      }
+
+      if (reportTemplate === "kkn_p3") {
+        payload.honorarium_keywords = parseKw(kknHonorariumKw)
+        payload.pengiriman_keywords = parseKw(kknPengirimanKw)
+        payload.pulsa_keywords = parseKw(kknPulsaKw)
+        payload.receipt_pattern = reportReceiptPattern.trim()
+      }
+
+      const res = await GenerateReport(payload)
 
       setGeneratedReport({
         download_url: res.download_url,
@@ -801,11 +822,10 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
     <main className="min-h-screen bg-slate-950 text-slate-100">
       {/* Toast Alert */}
       {toastMessage && (
-        <div className={`fixed top-4 left-1/2 z-50 -translate-x-1/2 flex max-w-[90vw] gap-2.5 sm:gap-3 items-center rounded-xl sm:rounded-2xl border px-4 py-3 text-xs sm:text-sm shadow-xl backdrop-blur duration-300 ${
-          toastType === "success" 
-            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400" 
+        <div className={`fixed top-4 left-1/2 z-50 -translate-x-1/2 flex max-w-[90vw] gap-2.5 sm:gap-3 items-center rounded-xl sm:rounded-2xl border px-4 py-3 text-xs sm:text-sm shadow-xl backdrop-blur duration-300 ${toastType === "success"
+            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
             : "border-red-500/30 bg-red-500/10 text-red-400"
-        }`}>
+          }`}>
           {toastType === "success" ? (
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0">
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
@@ -818,11 +838,10 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
           <span className="font-medium">{toastMessage}</span>
           <button
             onClick={() => setToastMessage(null)}
-            className={`ml-1 sm:ml-2 rounded-lg p-0.5 transition-all ${
-              toastType === "success"
+            className={`ml-1 sm:ml-2 rounded-lg p-0.5 transition-all ${toastType === "success"
                 ? "text-emerald-400/70 hover:bg-emerald-500/20 hover:text-emerald-400"
                 : "text-red-400/70 hover:bg-red-500/20 hover:text-red-400"
-            }`}
+              }`}
             aria-label="Close message"
           >
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="h-3.5 w-3.5 sm:h-4 sm:w-4">
@@ -978,16 +997,16 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
         {/* Financial Summaries Overview Cards */}
         <section className="mb-6 sm:mb-8 grid gap-3 grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5 sm:p-5 shadow-sm">
-            <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500">Total Budget</p>
+            <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500">{t('dashboardTotalBudget')}</p>
             <p className="mt-1 sm:mt-2 text-sm sm:text-2xl font-bold text-white truncate">{formatIDR(wallet.balance)}</p>
             <div className="mt-2.5 sm:mt-3 flex items-center justify-between text-[10px] sm:text-xs">
-              <span className="text-slate-400">Allocated:</span>
+              <span className="text-slate-400">{t('dashboardAllocated')}</span>
               <span className="font-semibold text-slate-200 truncate max-w-[60%]">{formatIDR(totalAllocated)}</span>
             </div>
           </div>
 
           <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5 sm:p-5 shadow-sm">
-            <p className="text-[10px] sm:text-xs uppercase tracking-wider text-cyan-400 font-semibold">Money Spent</p>
+            <p className="text-[10px] sm:text-xs uppercase tracking-wider text-cyan-400 font-semibold">{t('dashboardMoneySpent')}</p>
             <p className="mt-1 sm:mt-2 text-sm sm:text-2xl font-bold text-white truncate">{formatIDR(totalMoneySpent)}</p>
             <div className="mt-2.5 sm:mt-3">
               {/* Progress Bar of Budget Used */}
@@ -1001,7 +1020,7 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
           </div>
 
           <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5 sm:p-5 shadow-sm">
-            <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500">Remaining Budget</p>
+            <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500">{t('dashboardRemainingBudget')}</p>
             <p className="mt-1 sm:mt-2 text-sm sm:text-2xl font-bold text-white truncate">{formatIDR(remainingBudget)}</p>
             <div className="mt-2.5 sm:mt-3 flex items-center justify-between text-[10px] sm:text-xs">
               {/* <span className="text-slate-400">Status:</span>
@@ -1012,10 +1031,10 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
           </div>
 
           <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5 sm:p-5 shadow-sm">
-            <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500">Wallet Members</p>
+            <p className="text-[10px] sm:text-xs uppercase tracking-wider text-slate-500">{t('dashboardWalletMembers')}</p>
             <p className="mt-1 sm:mt-2 text-sm sm:text-2xl font-bold text-white truncate">{totalMembers}</p>
             <div className="mt-2.5 sm:mt-3 flex items-center justify-between text-[10px] sm:text-xs">
-              <span className="text-slate-400">Unallocated:</span>
+              <span className="text-slate-400">{t('dashboardUnallocated')}</span>
               <span className="font-semibold text-cyan-400 truncate max-w-[60%]">{formatIDR(unallocatedBudget)}</span>
             </div>
           </div>
@@ -1159,9 +1178,15 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                             />
                             <button
                               onClick={() => handleUpdateAllocation(m.userId)}
-                              className="rounded bg-emerald-500 px-2 py-0.5 text-[9px] font-bold text-white hover:bg-emerald-600"
+                              className="rounded bg-emerald-500 px-2 py-0.5 text-[9px] font-bold text-white hover:bg-emerald-600 transition"
                             >
-                              Save
+                              {t('dashboardSave')}
+                            </button>
+                            <button
+                              onClick={() => setEditingAllocationUser(null)}
+                              className="rounded bg-slate-800 border border-slate-700 px-2 py-0.5 text-[9px] font-bold text-slate-300 hover:bg-slate-700 transition"
+                            >
+                              {t('dashboardCancel')}
                             </button>
                           </div>
                         ) : (
@@ -1175,9 +1200,23 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                             setEditingAllocationUser(m.userId)
                             setTempAllocation(String(m.allocation))
                           }}
-                          className="text-[10px] sm:text-xs text-[#8B85D4] hover:underline"
+                          className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900/60 px-2 py-1 text-[10px] sm:text-xs font-semibold text-slate-300 shadow-sm transition-all hover:bg-slate-800 hover:border-slate-500 active:scale-95"
                         >
-                          Edit Alloc
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            strokeWidth="2"
+                            stroke="currentColor"
+                            className="h-3 w-3 text-[#8B85D4]"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125"
+                            />
+                          </svg>
+                          <span>{t('dashboardEditAllocation')}</span>
                         </button>
                       )}
                     </div>
@@ -1367,7 +1406,7 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="w-3.5 h-3.5">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
                       </svg>
-                      Download Report PDF
+                      Download Report
                     </a>
                   </div>
                 </div>
@@ -1512,6 +1551,67 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                       />
                     </div>
                   </div>
+
+                  {/* KKN P-3 Keyword Classifier (only shown when kkn_p3 template is selected) */}
+                  {reportTemplate === "kkn_p3" && (
+                    <div className="rounded-2xl border border-[#534AB7]/30 bg-[#534AB7]/5 p-4 space-y-3">
+                      <div className="flex items-start gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4 text-[#8B85D4] shrink-0 mt-0.5">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="m9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 6h.008v.008H6V6Z" />
+                        </svg>
+                        <div>
+                          <p className="text-[10px] font-semibold text-[#8B85D4] uppercase tracking-wider">Keyword Classifier — KKN P-3</p>
+                          <p className="text-[10px] text-slate-400 mt-0.5">Pengeluaran akan diklasifikasikan berdasarkan kata kunci di bawah ini. Pisahkan dengan koma. Pengeluaran yang tidak cocok akan masuk ke <em>Biaya Lain-lain</em> secara otomatis.</p>
+                        </div>
+                      </div>
+                      <div className="grid gap-2.5 sm:grid-cols-4">
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Honorarium</label>
+                          <input
+                            type="text"
+                            value={kknHonorariumKw}
+                            onChange={(e) => setKknHonorariumKw(e.target.value)}
+                            placeholder="honorarium, honor"
+                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-[10px] sm:text-xs text-slate-100 placeholder-slate-600 outline-none focus:border-[#534AB7] focus:ring-1 focus:ring-[#534AB7]/30"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Biaya Pengiriman</label>
+                          <input
+                            type="text"
+                            value={kknPengirimanKw}
+                            onChange={(e) => setKknPengirimanKw(e.target.value)}
+                            placeholder="pengiriman, kirim, ongkir"
+                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-[10px] sm:text-xs text-slate-100 placeholder-slate-600 outline-none focus:border-[#534AB7] focus:ring-1 focus:ring-[#534AB7]/30"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Biaya Pulsa/Kuota</label>
+                          <input
+                            type="text"
+                            value={kknPulsaKw}
+                            onChange={(e) => setKknPulsaKw(e.target.value)}
+                            placeholder="pulsa, kuota, internet"
+                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-[10px] sm:text-xs text-slate-100 placeholder-slate-600 outline-none focus:border-[#534AB7] focus:ring-1 focus:ring-[#534AB7]/30"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Receipt Pattern</label>
+                          <input
+                            type="text"
+                            value={reportReceiptPattern}
+                            onChange={(e) => setReportReceiptPattern(e.target.value)}
+                            placeholder="PNB"
+                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-[10px] sm:text-xs text-slate-100 placeholder-slate-600 outline-none focus:border-[#534AB7] focus:ring-1 focus:ring-[#534AB7]/30"
+                          />
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-slate-500 italic">
+                        Sisanya → <span className="text-slate-400 not-italic font-medium">Biaya Lain-lain</span> (otomatis)
+                      </p>
+                    </div>
+                  )}
 
                   {/* Actions */}
                   <div className="flex gap-3 justify-end pt-4 border-t border-slate-800/80">
@@ -1743,7 +1843,7 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                       {/* Spreadsheet layout example */}
                       <div className="space-y-2 pt-2 border-t border-slate-800/80">
                         <span className="block text-[9px] font-semibold uppercase tracking-wider text-slate-500">
-                          Spreadsheet Layout Example
+                          {t('dashboardSpreadsheetExample')}
                         </span>
                         <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/60 p-1">
                           <table className="w-full text-[8px] border-collapse font-sans">
@@ -1759,17 +1859,17 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                             <tbody>
                               <tr className="border-b border-slate-800/50">
                                 <td className="p-0.5 bg-slate-900/40 font-mono text-center text-slate-500 border-r border-slate-800">1</td>
-                                <td className="p-1 font-bold text-slate-200 border-r border-slate-800">Expense Report</td>
+                                <td className="p-1 font-bold text-slate-200 border-r border-slate-800">{t('dashboardSpreadsheetTitle')}</td>
                                 <td className="p-1 border-r border-slate-800"></td>
                                 <td className="p-1 border-r border-slate-800"></td>
                                 <td className="p-1"></td>
                               </tr>
                               <tr className="border-b border-slate-800/50">
                                 <td className="p-0.5 bg-slate-900/40 font-mono text-center text-slate-500 border-r border-slate-800">2</td>
-                                <td className="p-1 font-semibold text-slate-400 border-r border-slate-800">Category</td>
-                                <td className="p-1 font-semibold text-slate-400 border-r border-slate-800">Item Name</td>
+                                <td className="p-1 font-semibold text-slate-400 border-r border-slate-800">{t('expensesCategory') || 'Category'}</td>
+                                <td className="p-1 font-semibold text-slate-400 border-r border-slate-800">{t('dashboardItemName')}</td>
                                 <td className="p-1 font-semibold text-slate-400 border-r border-slate-800">Qty</td>
-                                <td className="p-1 font-semibold text-slate-400">Total Price</td>
+                                <td className="p-1 font-semibold text-slate-400">{t('dashboardItemTotalPrice')}</td>
                               </tr>
                               <tr className="border-b border-slate-800/50 bg-[#8B85D4]/5">
                                 <td className="p-0.5 bg-slate-900/40 font-mono text-center text-slate-500 border-r border-slate-800">3</td>
@@ -1782,14 +1882,14 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                                 <td className="p-0.5 bg-slate-900/40 font-mono text-center text-slate-500 border-r border-slate-800">4</td>
                                 <td className="p-1 border-r border-slate-800"></td>
                                 <td className="p-1 border-r border-slate-800"></td>
-                                <td className="p-1 font-semibold text-slate-400 border-r border-slate-800">Grand Total:</td>
+                                <td className="p-1 font-semibold text-slate-400 border-r border-slate-800">{t('dashboardGrandTotal')}</td>
                                 <td className="p-1 font-mono text-emerald-400">{"${total_price}"}</td>
                               </tr>
                             </tbody>
                           </table>
                         </div>
                         <p className="text-[9px] text-slate-500 leading-relaxed">
-                          Note: Placing templates in cells defines the dynamic row expansion. Rows will automatically duplicate for each record inside the datasets.
+                          {t('dashboardTemplateNote')}
                         </p>
                       </div>
                     </div>
@@ -1800,8 +1900,6 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
           </div>
         )}
       </AnimatePresence>
-
-
       {/* Floating delete wallet button */}
       {isOwner && (
         <button
@@ -1811,7 +1909,7 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
             setIsDeleteModalOpen(true)
           }}
           className="fixed bottom-[72px] right-4 sm:bottom-24 sm:right-6 z-40 flex h-10 w-10 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-rose-600 text-white shadow-lg shadow-rose-950/40 hover:bg-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 focus:ring-offset-slate-950 hover:scale-110 active:scale-95 transition-all duration-300"
-          title="Delete Wallet"
+          title={t('dashboardDeleteWallet')}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -1869,16 +1967,19 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                     />
                   </svg>
                 </div>
-                <h3 className="text-lg font-bold text-slate-100">Delete Wallet?</h3>
+                <h3 className="text-lg font-bold text-slate-100">{t('dashboardDeleteConfirmTitle')}?</h3>
               </div>
 
               <div className="space-y-3 text-sm text-slate-300">
                 <p>
-                  Are you sure you want to delete <span className="font-semibold text-white">"{wallet?.name}"</span>?
-                  This action is irreversible.
+                  {locale === 'id' ? (
+                    <>Apakah Anda yakin ingin menghapus <span className="font-semibold text-white">"{wallet?.name}"</span>? Tindakan ini tidak dapat dibatalkan.</>
+                  ) : (
+                    <>Are you sure you want to delete <span className="font-semibold text-white">"{wallet?.name}"</span>? This action is irreversible.</>
+                  )}
                 </p>
                 <div className="rounded-lg bg-rose-500/10 border border-rose-500/20 p-3 text-rose-300">
-                  <span className="font-semibold">Caution:</span> All expenses that use this wallet will be deleted if you delete this wallet.
+                  <span className="font-semibold">{t('dashboardDeleteCaution')}</span> {t('dashboardDeleteCautionDesc')}
                 </div>
                 {deleteError && (
                   <p className="text-xs text-rose-400 font-semibold mt-2">
@@ -1894,7 +1995,7 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                   onClick={() => setIsDeleteModalOpen(false)}
                   className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-700 hover:text-white transition disabled:opacity-50"
                 >
-                  Cancel
+                  {t('dashboardCancel')}
                 </button>
                 <button
                   type="button"
@@ -1905,10 +2006,10 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
                   {isDeleting ? (
                     <>
                       <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                      Deleting...
+                      {t('dashboardDeleting')}
                     </>
                   ) : (
-                    "Delete"
+                    t('dashboardDelete')
                   )}
                 </button>
               </div>
@@ -1916,7 +2017,6 @@ export default function WalletDashboard({ params }: { params: Promise<{ wallet_i
           </div>
         )}
       </AnimatePresence>
-
     </main>
   )
 }

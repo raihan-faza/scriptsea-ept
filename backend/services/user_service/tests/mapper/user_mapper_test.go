@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
+	"github.com/raihan-faza/scriptsea-ept/backend/services/user_service/internal/model"
 	"github.com/raihan-faza/scriptsea-ept/backend/services/user_service/internal/usecase/dto"
 	"github.com/raihan-faza/scriptsea-ept/backend/services/user_service/internal/usecase/mapper"
 	"github.com/raihan-faza/scriptsea-ept/backend/services/user_service/pb"
@@ -210,5 +211,37 @@ func TestToCreateUserModel(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tc.assert(t, tc.input)
 		})
+	}
+}
+
+// =============================================================================
+// ToUserPb
+// =============================================================================
+
+func TestToUserPb_NilUser(t *testing.T) {
+	result := mapper.ToUserPb(nil)
+	if result != nil {
+		t.Errorf("expected nil result for nil input, got non-nil")
+	}
+}
+
+func TestToUserPb_NonNilUser(t *testing.T) {
+	phoneNumber := "+628111111111"
+	input := &model.UserProfile{
+		ID:          "user-uuid-123",
+		Username:    "eve",
+		FirstName:   "Eve",
+		LastName:    "Online",
+		PhoneNumber: &phoneNumber,
+	}
+	result := mapper.ToUserPb(input)
+	if result == nil {
+		t.Fatal("expected non-nil result for non-nil user")
+	}
+	if result.Id != input.ID {
+		t.Errorf("expected ID '%s', got '%s'", input.ID, result.Id)
+	}
+	if result.Username != input.Username {
+		t.Errorf("expected Username '%s', got '%s'", input.Username, result.Username)
 	}
 }

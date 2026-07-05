@@ -218,6 +218,111 @@ func TestUpdateUser(t *testing.T) {
 }
 
 // =============================================================================
+// GetUser
+// =============================================================================
+
+func TestGetUser(t *testing.T) {
+	tests := map[string]struct {
+		userId    string
+		mockSetup func(mock *mocks.MockUserRepository)
+		wantErr   bool
+	}{
+		"success": {
+			userId: "user-uuid-007",
+			mockSetup: func(mock *mocks.MockUserRepository) {
+				mock.EXPECT().
+					GetUserById(gomock.Any(), "user-uuid-007").
+					Return(&model.UserProfile{
+						ID:        "user-uuid-007",
+						Username:  "alice",
+						FirstName: "Alice",
+						LastName:  "Smith",
+					}, nil).
+					Times(1)
+			},
+			wantErr: false,
+		},
+		"user not found": {
+			userId: "ghost-user-007",
+			mockSetup: func(mock *mocks.MockUserRepository) {
+				mock.EXPECT().
+					GetUserById(gomock.Any(), "ghost-user-007").
+					Return(nil, errors.New("record not found")).
+					Times(1)
+			},
+			wantErr: true,
+		},
+		"repository error": {
+			userId: "user-uuid-008",
+			mockSetup: func(mock *mocks.MockUserRepository) {
+				mock.EXPECT().
+					GetUserById(gomock.Any(), "user-uuid-008").
+					Return(nil, errors.New("db: connection refused")).
+					Times(1)
+			},
+			wantErr: true,
+		},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			defer ctrl.Finish()
+
+			mockRepo := mocks.NewMockUserRepository(ctrl)
+			tc.mockSetup(mockRepo)
+
+			uc := usecase.NewUserUsecase(mockRepo)
+			resp, err := uc.GetUser(context.Background(), tc.userId)
+
+			if tc.wantErr {
+				assert.Error(t, err)
+				assert.Nil(t, resp)
+			} else {
+				require.NoError(t, err)
+				assert.NotNil(t, resp)
+				assert.True(t, resp.Success)
+			}
+		})
+	}
+}
+
+// =============================================================================
+// UpdateUser — edge cases
+// =============================================================================
+
+func TestUpdateUser_NoMetadata(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	mockRepo := mocks.NewMockUserRepository(ctrl)
+	// Save must NOT be called — the function should fail before that.
+	mockRepo.EXPECT().Save(gomock.Any(), gomock.Any()).Times(0)
+
+	uc := usecase.NewUserUsecase(mockRepo)
+	// Plain context without gRPC incoming metadata
+	resp, err := uc.UpdateUser(context.Background(), dto.UpdateUserInput{UserID: "user-uuid-001"})
+	assert.Error(t, err)
+	assert.Nil(t, resp)
+}
+
+func TestUpdateUser_UnauthorizedMismatch(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	defer ctrl.Finish()
+
+	mockRepo := mocks.NewMockUserRepository(ctrl)
+	// Save must NOT be called — unauthorised before repo access.
+	mockRepo.EXPECT().Save(gomock.Any(), gomock.Any()).Times(0)
+
+	uc := usecase.NewUserUsecase(mockRepo)
+	// metadata user_id is "other-user", but input.UserID is "user-uuid-001"
+	ctx := metadata.NewIncomingContext(context.Background(), metadata.Pairs("user_id", "other-user"))
+	resp, err := uc.UpdateUser(ctx, dto.UpdateUserInput{UserID: "user-uuid-001"})
+	assert.Error(t, err)
+	assert.Nil(t, resp)
+}
+
+// =============================================================================
 // DeleteUser
 // =============================================================================
 

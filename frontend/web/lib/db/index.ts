@@ -4,7 +4,6 @@ import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { RxDBQueryBuilderPlugin } from 'rxdb/plugins/query-builder';
 
-// Add plugins
 addRxPlugin(RxDBMigrationSchemaPlugin);
 addRxPlugin(RxDBQueryBuilderPlugin);
 
@@ -24,7 +23,6 @@ import {
     PendingDeletionDoc
 } from './schema';
 
-// Export types
 export type ScriptseaCollections = {
     expenses: RxCollection<ExpenseDoc>;
     wallets: RxCollection<WalletDoc>;
@@ -36,10 +34,7 @@ export type ScriptseaCollections = {
 
 export type ScriptseaDatabase = RxDatabase<ScriptseaCollections>;
 
-// Import dev-mode plugin conditionally in development
 if (process.env.NODE_ENV === 'development') {
-    // We require dev-mode plugin inside a require block or imports
-    // rxdb requires dev mode plugin to help debug
     import('rxdb/plugins/dev-mode').then(({ RxDBDevModePlugin }) => {
         addRxPlugin(RxDBDevModePlugin);
     }).catch(err => {

@@ -8,6 +8,8 @@ import { useDatabase } from "@/lib/db/hooks"
 import { createWalletRepository } from "@/lib/db/repositories/wallet.repository"
 import { useUserId } from "@/lib/auth-client"
 import { motion, AnimatePresence } from "framer-motion"
+import { useToast } from "@/components/providers/toast-provider"
+import { useLanguage } from "@/components/providers/LanguageProvider"
 
 const CURRENCIES = [
   { code: "USD", name: "United States Dollar" },
@@ -171,6 +173,7 @@ const CURRENCIES = [
 
 export default function CreateWallet() {
   const router = useRouter()
+  const { t } = useLanguage()
   const [name, setName] = useState("")
   const [description, setDescription] = useState("")
   const [initialBalance, setInitialBalance] = useState<string>("0")
@@ -184,6 +187,7 @@ export default function CreateWallet() {
 
   const userId = useUserId()
   const db = useDatabase()
+  const { showToast } = useToast()
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -203,6 +207,7 @@ export default function CreateWallet() {
     setError(null)
 
     try {
+      let createdWalletId: string | undefined = undefined
       try {
         const response = await CreateWalletApi({
           wallet_name: name.trim(),
@@ -212,43 +217,48 @@ export default function CreateWallet() {
         if (response?.error) {
           throw new Error(response.error)
         }
+        const serverWallet = response?.data ?? response
+        if (serverWallet?.id) {
+          createdWalletId = serverWallet.id
+        }
         // Cache the server-created wallet locally so it's available offline immediately
-        if (db) {
-          const serverWallet = response?.data ?? response
-          if (serverWallet?.id) {
-            const walletRepo = createWalletRepository(db)
-            await walletRepo.upsertFromServer({
-              id: serverWallet.id,
-              name: serverWallet.name ?? serverWallet.wallet_name ?? name.trim(),
-              total_balance: serverWallet.total_balance ?? serverWallet.balance ?? (Number(initialBalance) || 0),
-              owner_id: serverWallet.owner_id ?? userId ?? '',
-              currency: serverWallet.currency ?? currency,
-              idempotency_key: serverWallet.idempotency_key ?? '',
-              is_new: false,
-              created_at: serverWallet.created_at ?? new Date().toISOString(),
-              updated_at: serverWallet.updated_at ?? new Date().toISOString(),
-            })
-          }
+        if (db && serverWallet?.id) {
+          const walletRepo = createWalletRepository(db)
+          await walletRepo.upsertFromServer({
+            id: serverWallet.id,
+            name: serverWallet.name ?? serverWallet.wallet_name ?? name.trim(),
+            total_balance: serverWallet.total_balance ?? serverWallet.balance ?? (Number(initialBalance) || 0),
+            owner_id: serverWallet.owner_id ?? userId ?? '',
+            currency: serverWallet.currency ?? currency,
+            idempotency_key: serverWallet.idempotency_key ?? '',
+            is_new: false,
+            created_at: serverWallet.created_at ?? new Date().toISOString(),
+            updated_at: serverWallet.updated_at ?? new Date().toISOString(),
+          })
         }
       } catch (apiErr) {
         console.error("Failed to create wallet on server, saving to RxDB:", apiErr)
         if (db) {
           const walletRepo = createWalletRepository(db)
-          await walletRepo.create({
+          const localW = await walletRepo.create({
             name: name.trim(),
             total_balance: Number(initialBalance) || 0,
             owner_id: userId || 'offline-user',
             currency: currency,
             is_new: true,
           })
+          createdWalletId = localW.id
         } else {
           throw apiErr
         }
       }
 
+      if (createdWalletId) {
+        showToast(t("walletsToastAllocate"), createdWalletId)
+      }
       router.push("/wallets")
     } catch (err: any) {
-      setError(err.message || "Failed to create wallet.")
+      setError(err.message || t("walletErrorCreate"))
     } finally {
       setIsPending(false)
     }
@@ -283,13 +293,13 @@ export default function CreateWallet() {
         {/* Header */}
         <div className="mb-6 sm:mb-10">
           <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.3em] text-cyan-400">
-            Wallets
+            {t("walletsTitle")}
           </p>
           <h1 className="mt-2 sm:mt-3 text-2xl font-semibold tracking-tight text-white sm:text-4xl">
-            Create a new wallet
+            {t("walletCreateTitle")}
           </h1>
           <p className="mt-2 sm:mt-3 text-xs sm:text-sm text-slate-400">
-            Set up a shared wallet to track group expenses together.
+            {t("walletCreateSubtitle")}
           </p>
         </div>
 
@@ -323,7 +333,7 @@ export default function CreateWallet() {
                 htmlFor="wallet-name"
                 className="block text-xs sm:text-sm font-semibold text-slate-200"
               >
-                Wallet name
+                {t("walletFormName")}
                 <span className="ml-1 text-cyan-400">*</span>
               </label>
               <input
@@ -332,7 +342,7 @@ export default function CreateWallet() {
                 name="wallet_name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Travel Fund, House Budget…"
+                placeholder={t("walletFormNamePlaceholder")}
                 required
                 className="w-full rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-800/60 px-4 py-2.5 sm:py-3 text-sm text-slate-100 placeholder-slate-500 outline-none transition duration-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
               />
@@ -344,15 +354,15 @@ export default function CreateWallet() {
                 htmlFor="wallet-description"
                 className="block text-xs sm:text-sm font-semibold text-slate-200"
               >
-                Description
-                <span className="ml-1 text-slate-500 font-normal text-xs">(optional)</span>
+                {t("walletFormDescription")}
+                <span className="ml-1 text-slate-500 font-normal text-xs">{t("walletFormOptional")}</span>
               </label>
               <textarea
                 id="wallet-description"
                 name="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="What is this wallet for?"
+                placeholder={t("walletFormDescPlaceholder")}
                 rows={3}
                 className="w-full resize-none rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-800/60 px-4 py-2.5 sm:py-3 text-sm text-slate-100 placeholder-slate-500 outline-none transition duration-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
               />
@@ -366,7 +376,7 @@ export default function CreateWallet() {
                   htmlFor="initial-balance"
                   className="block text-xs sm:text-sm font-semibold text-slate-200"
                 >
-                  Initial balance
+                  {t("walletFormInitialBalance")}
                   <span className="ml-1 text-cyan-400">*</span>
                 </label>
                 <input
@@ -502,7 +512,7 @@ export default function CreateWallet() {
                 onClick={() => router.back()}
                 className="rounded-full border border-slate-700 bg-slate-800/60 px-6 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold text-slate-300 transition duration-200 hover:border-slate-500 hover:text-slate-100"
               >
-                Cancel
+                {t("walletFormCancel")}
               </button>
               <button
                 type="submit"
@@ -530,10 +540,10 @@ export default function CreateWallet() {
                         d="M4 12a8 8 0 018-8v8H4z"
                       />
                     </svg>
-                    Creating…
+                    {t("walletFormSubmitting")}
                   </>
                 ) : (
-                  "Create wallet"
+                  t("walletFormSubmitBtn")
                 )}
               </button>
             </div>

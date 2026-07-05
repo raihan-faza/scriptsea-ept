@@ -5,13 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { authClient, useSessionOfflineSafe } from '@/lib/auth-client'
-
-const navItems = [
-  { label: 'Home', href: '/' },
-  { label: 'Wallets', href: '/wallets' },
-  { label: 'Expenses', href: '/expenses' },
-  { label: 'Profile', href: '/profile' },
-]
+import { useLanguage } from '@/components/providers/LanguageProvider'
 
 const line1Variants = {
   closed: { d: 'M4 6 L20 6' },
@@ -32,6 +26,14 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
   const { data: session } = useSessionOfflineSafe()
   const isLoggedIn = !!session
+  const { locale, setLocale, t } = useLanguage()
+
+  const navItems = [
+    { label: t('navHome'), href: '/' },
+    { label: t('navWallets'), href: '/wallets' },
+    { label: t('navExpenses'), href: '/expenses' },
+    { label: t('navProfile'), href: '/profile' },
+  ]
 
   const handleLogout = async () => {
     try {
@@ -62,7 +64,7 @@ export default function Navbar() {
     <header className="flex justify-center px-4 py-4 sm:px-6 lg:px-8 w-full">
       {isLoggedIn ? (
         <nav className="relative w-full sm:w-fit px-0 sm:px-6 py-3 transition-all duration-300 rounded-none sm:rounded-3xl border-none sm:border sm:border-slate-800 bg-transparent sm:bg-slate-950/80 shadow-none sm:shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)] backdrop-blur-none sm:backdrop-blur-xl">
-          <div className="flex items-center justify-start sm:justify-center">
+          <div className="flex items-center justify-between sm:justify-center gap-4">
             {/* Mobile Hamburger Toggle Button - Rendered first to sit on the left */}
             <button
               onClick={() => setIsOpen(!isOpen)}
@@ -124,10 +126,56 @@ export default function Navbar() {
                   onClick={handleLogout}
                   className="inline-flex items-center rounded-full px-4 py-2 text-xs sm:text-sm font-semibold text-rose-400 hover:bg-rose-950/30 hover:text-rose-300 transition"
                 >
-                  Logout
+                  {t('navLogout')}
                 </button>
               </li>
+              <li className="ml-2 border-l border-slate-800 pl-4 flex items-center">
+                <div className="inline-flex rounded-full border border-slate-800 bg-slate-900/30 p-0.5">
+                  <button
+                    onClick={() => setLocale("en")}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-all duration-200 ${locale === "en"
+                        ? "bg-cyan-500 text-slate-950 shadow-sm shadow-cyan-500/20"
+                        : "text-slate-400 hover:text-slate-200"
+                      }`}
+                  >
+                    EN
+                  </button>
+                  <button
+                    onClick={() => setLocale("id")}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition-all duration-200 ${locale === "id"
+                        ? "bg-cyan-500 text-slate-950 shadow-sm shadow-cyan-500/20"
+                        : "text-slate-400 hover:text-slate-200"
+                      }`}
+                  >
+                    ID
+                  </button>
+                </div>
+              </li>
             </ul>
+
+            {/* Mobile Language Switcher on right (when logged in but sidebar closed) */}
+            <div className="flex sm:hidden">
+              <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/30 p-0.5">
+                <button
+                  onClick={() => setLocale("en")}
+                  className={`rounded-lg px-2 py-1 text-[10px] font-bold transition-all duration-200 ${locale === "en"
+                      ? "bg-cyan-500 text-slate-950"
+                      : "text-slate-400"
+                    }`}
+                >
+                  EN
+                </button>
+                <button
+                  onClick={() => setLocale("id")}
+                  className={`rounded-lg px-2 py-1 text-[10px] font-bold transition-all duration-200 ${locale === "id"
+                      ? "bg-cyan-500 text-slate-950"
+                      : "text-slate-400"
+                    }`}
+                >
+                  ID
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Mobile Dropdown Menu (Fades/Slides down) - Styled as floating card overlay */}
@@ -169,8 +217,31 @@ export default function Navbar() {
                       }}
                       className="block w-full text-left rounded-2xl px-4 py-2.5 text-sm font-semibold text-rose-400 hover:bg-rose-950/30 hover:text-rose-300 transition"
                     >
-                      Logout
+                      {t('navLogout')}
                     </button>
+                  </li>
+                  <li className="pt-3 border-t border-slate-900 mt-2 flex items-center justify-between px-2">
+                    <span className="text-sm font-semibold text-slate-300">Language</span>
+                    <div className="inline-flex rounded-full border border-slate-800 bg-slate-950 p-0.5">
+                      <button
+                        onClick={() => setLocale("en")}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${locale === "en"
+                            ? "bg-cyan-500 text-slate-950 shadow-sm"
+                            : "text-slate-400 hover:text-slate-200"
+                          }`}
+                      >
+                        EN
+                      </button>
+                      <button
+                        onClick={() => setLocale("id")}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition ${locale === "id"
+                            ? "bg-cyan-500 text-slate-950 shadow-sm"
+                            : "text-slate-400 hover:text-slate-200"
+                          }`}
+                      >
+                        ID
+                      </button>
+                    </div>
                   </li>
                 </ul>
               </motion.div>
@@ -181,58 +252,100 @@ export default function Navbar() {
         <nav className="relative w-full sm:w-full sm:max-w-5xl px-0 sm:px-6 py-3 transition-all duration-300 rounded-none sm:rounded-3xl border-none sm:border sm:border-slate-800 bg-transparent sm:bg-slate-950/80 shadow-none sm:shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)] backdrop-blur-none sm:backdrop-blur-xl">
           <div className="flex items-center justify-between w-full">
             {/* Logo on the left */}
-            <Link href="/" className="text-xl font-bold tracking-tight text-white">
+            <Link href="/" className="text-xl font-bold tracking-tight text-white pl-4 sm:pl-0">
               <span className="bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">Gruper</span>
             </Link>
 
-            {/* Mobile Hamburger Toggle Button - Rendered on the right when logged out */}
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="flex sm:hidden items-center justify-center p-2 rounded-xl text-slate-300 hover:bg-slate-900 transition focus:outline-none"
-              aria-label="Toggle navigation menu"
-            >
-              <motion.svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            {/* Mobile Hamburger Toggle/Language switcher button container */}
+            <div className="flex sm:hidden items-center gap-2 pr-4">
+              <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/30 p-0.5">
+                <button
+                  onClick={() => setLocale("en")}
+                  className={`rounded-lg px-2 py-1 text-[10px] font-bold transition-all duration-200 ${locale === "en"
+                      ? "bg-cyan-500 text-slate-950"
+                      : "text-slate-400"
+                    }`}
+                >
+                  EN
+                </button>
+                <button
+                  onClick={() => setLocale("id")}
+                  className={`rounded-lg px-2 py-1 text-[10px] font-bold transition-all duration-200 ${locale === "id"
+                      ? "bg-cyan-500 text-slate-950"
+                      : "text-slate-400"
+                    }`}
+                >
+                  ID
+                </button>
+              </div>
+              <button
+                onClick={() => setIsOpen(!isOpen)}
+                className="flex items-center justify-center p-2 rounded-xl text-slate-300 hover:bg-slate-900 transition focus:outline-none"
+                aria-label="Toggle navigation menu"
               >
-                <motion.path
-                  variants={line1Variants}
-                  animate={isOpen ? 'opened' : 'closed'}
-                  transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-                />
-                <motion.path
-                  d="M4 12H20"
-                  variants={line2Variants}
-                  animate={isOpen ? 'opened' : 'closed'}
-                  transition={{ duration: 0.15 }}
-                />
-                <motion.path
-                  variants={line3Variants}
-                  animate={isOpen ? 'opened' : 'closed'}
-                  transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-                />
-              </motion.svg>
-            </button>
+                <motion.svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <motion.path
+                    variants={line1Variants}
+                    animate={isOpen ? 'opened' : 'closed'}
+                    transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+                  />
+                  <motion.path
+                    d="M4 12H20"
+                    variants={line2Variants}
+                    animate={isOpen ? 'opened' : 'closed'}
+                    transition={{ duration: 0.15 }}
+                  />
+                  <motion.path
+                    variants={line3Variants}
+                    animate={isOpen ? 'opened' : 'closed'}
+                    transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+                  />
+                </motion.svg>
+              </button>
+            </div>
 
             {/* Desktop Sign In / Sign Up on the right */}
             <div className="hidden sm:flex items-center gap-4">
+              <div className="inline-flex rounded-full border border-slate-800 bg-slate-900/30 p-0.5 mr-2">
+                <button
+                  onClick={() => setLocale("en")}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${locale === "en"
+                      ? "bg-cyan-500 text-slate-950 shadow-sm"
+                      : "text-slate-400 hover:text-slate-200"
+                    }`}
+                >
+                  EN
+                </button>
+                <button
+                  onClick={() => setLocale("id")}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 ${locale === "id"
+                      ? "bg-cyan-500 text-slate-950 shadow-sm"
+                      : "text-slate-400 hover:text-slate-200"
+                    }`}
+                >
+                  ID
+                </button>
+              </div>
               <Link
                 href="/login"
                 className="text-sm font-semibold text-slate-300 hover:text-white transition"
               >
-                Sign In
+                {t('navSignIn')}
               </Link>
               <Link
                 href="/register"
                 className="rounded-full bg-cyan-500 px-5 py-2 text-sm font-semibold text-slate-950 shadow-sm shadow-cyan-500/20 transition hover:bg-cyan-400 hover:scale-105 active:scale-95"
               >
-                Sign Up
+                {t('navSignUp')}
               </Link>
             </div>
           </div>
@@ -254,7 +367,7 @@ export default function Navbar() {
                       onClick={() => setIsOpen(false)}
                       className="block w-full rounded-2xl px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-900/60 hover:text-white transition"
                     >
-                      Sign In
+                      {t('navSignIn')}
                     </Link>
                   </li>
                   <li>
@@ -263,7 +376,7 @@ export default function Navbar() {
                       onClick={() => setIsOpen(false)}
                       className="block w-full rounded-2xl px-4 py-2.5 text-sm font-semibold bg-cyan-500 text-slate-950 shadow-sm shadow-cyan-500/20 hover:bg-cyan-400 transition text-center"
                     >
-                      Sign Up
+                      {t('navSignUp')}
                     </Link>
                   </li>
                 </ul>

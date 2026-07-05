@@ -22,14 +22,18 @@ const (
 )
 
 type GenerateReportRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	WalletId      string                 `protobuf:"bytes,2,opt,name=wallet_id,json=walletId,proto3" json:"wallet_id,omitempty"`
-	DateStart     string                 `protobuf:"bytes,3,opt,name=date_start,json=dateStart,proto3" json:"date_start,omitempty"`
-	DateEnd       string                 `protobuf:"bytes,4,opt,name=date_end,json=dateEnd,proto3" json:"date_end,omitempty"`
-	TemplateName  string                 `protobuf:"bytes,5,opt,name=template_name,json=templateName,proto3" json:"template_name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	UserId             string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	WalletId           string                 `protobuf:"bytes,2,opt,name=wallet_id,json=walletId,proto3" json:"wallet_id,omitempty"`
+	DateStart          string                 `protobuf:"bytes,3,opt,name=date_start,json=dateStart,proto3" json:"date_start,omitempty"`
+	DateEnd            string                 `protobuf:"bytes,4,opt,name=date_end,json=dateEnd,proto3" json:"date_end,omitempty"`
+	TemplateName       string                 `protobuf:"bytes,5,opt,name=template_name,json=templateName,proto3" json:"template_name,omitempty"`
+	HonorariumKeywords []string               `protobuf:"bytes,6,rep,name=honorarium_keywords,json=honorariumKeywords,proto3" json:"honorarium_keywords,omitempty"`
+	PengirimanKeywords []string               `protobuf:"bytes,7,rep,name=pengiriman_keywords,json=pengirimanKeywords,proto3" json:"pengiriman_keywords,omitempty"`
+	PulsaKeywords      []string               `protobuf:"bytes,8,rep,name=pulsa_keywords,json=pulsaKeywords,proto3" json:"pulsa_keywords,omitempty"`
+	ReceiptPattern     string                 `protobuf:"bytes,9,opt,name=receipt_pattern,json=receiptPattern,proto3" json:"receipt_pattern,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GenerateReportRequest) Reset() {
@@ -93,6 +97,34 @@ func (x *GenerateReportRequest) GetDateEnd() string {
 func (x *GenerateReportRequest) GetTemplateName() string {
 	if x != nil {
 		return x.TemplateName
+	}
+	return ""
+}
+
+func (x *GenerateReportRequest) GetHonorariumKeywords() []string {
+	if x != nil {
+		return x.HonorariumKeywords
+	}
+	return nil
+}
+
+func (x *GenerateReportRequest) GetPengirimanKeywords() []string {
+	if x != nil {
+		return x.PengirimanKeywords
+	}
+	return nil
+}
+
+func (x *GenerateReportRequest) GetPulsaKeywords() []string {
+	if x != nil {
+		return x.PulsaKeywords
+	}
+	return nil
+}
+
+func (x *GenerateReportRequest) GetReceiptPattern() string {
+	if x != nil {
+		return x.ReceiptPattern
 	}
 	return ""
 }
@@ -517,14 +549,18 @@ var File_report_proto protoreflect.FileDescriptor
 
 const file_report_proto_rawDesc = "" +
 	"\n" +
-	"\freport.proto\x12\x06report\"\xac\x01\n" +
+	"\freport.proto\x12\x06report\"\xde\x02\n" +
 	"\x15GenerateReportRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1b\n" +
 	"\twallet_id\x18\x02 \x01(\tR\bwalletId\x12\x1d\n" +
 	"\n" +
 	"date_start\x18\x03 \x01(\tR\tdateStart\x12\x19\n" +
 	"\bdate_end\x18\x04 \x01(\tR\adateEnd\x12#\n" +
-	"\rtemplate_name\x18\x05 \x01(\tR\ftemplateName\"v\n" +
+	"\rtemplate_name\x18\x05 \x01(\tR\ftemplateName\x12/\n" +
+	"\x13honorarium_keywords\x18\x06 \x03(\tR\x12honorariumKeywords\x12/\n" +
+	"\x13pengiriman_keywords\x18\a \x03(\tR\x12pengirimanKeywords\x12%\n" +
+	"\x0epulsa_keywords\x18\b \x03(\tR\rpulsaKeywords\x12'\n" +
+	"\x0freceipt_pattern\x18\t \x01(\tR\x0ereceiptPattern\"v\n" +
 	"\x16GenerateReportResponse\x12!\n" +
 	"\fdownload_url\x18\x01 \x01(\tR\vdownloadUrl\x12\x1a\n" +
 	"\bfilename\x18\x02 \x01(\tR\bfilename\x12\x1d\n" +

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from "next/link"
+import { useLanguage } from "@/components/providers/LanguageProvider"
 import Navbar from "@/components/Navbar"
 import { useState, useEffect } from "react"
 import { authClient } from "@/lib/auth-client"
@@ -24,6 +25,7 @@ type UserProfile = {
 export default function Profile() {
     const { data: session } = authClient.useSession()
     const db = useDatabase()
+    const { locale, t } = useLanguage()
     const [user, setUser] = useState<UserProfile | null>(null)
     const [isLoading, setIsLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -111,7 +113,7 @@ export default function Profile() {
                     return null
                 })
                 if (!session?.user) {
-                    setError('Failed to load profile. Please try again.')
+                    setError(locale === 'id' ? 'Gagal memuat profil. Silakan coba lagi.' : 'Failed to load profile. Please try again.')
                 }
             } finally {
                 setIsLoading(false)
@@ -154,14 +156,14 @@ export default function Profile() {
                                 onClick={() => window.location.reload()}
                                 className="rounded-full border border-red-700/40 bg-red-500/10 px-5 py-2 text-sm font-semibold text-red-300 transition hover:bg-red-500/20"
                             >
-                                Retry
+                                {locale === 'id' ? 'Coba Lagi' : 'Retry'}
                             </button>
                         </div>
                     ) : user ? (
                         <>
                             <div className="flex flex-col items-center">
                                 <p className="text-xl font-bold text-white">
-                                    Hello, {user.first_name || user.username} {user.last_name || ""}
+                                    {t('profileHello')}, {user.first_name || user.username} {user.last_name || ""}
                                 </p>
 
                                 <Link
@@ -172,36 +174,36 @@ export default function Profile() {
                                         <path d="M5.433 13.917l1.262-3.155A4 4 0 017.58 9.42l6.92-6.918a2.121 2.121 0 013 3l-6.92 6.918c-.313.313-.7.54-1.134.652l-3.154 1.262a.5.5 0 01-.652-.652z" />
                                         <path d="M3.5 5.75c0-.69.56-1.25 1.25-1.25H10A.75.75 0 0010 3H4.75A2.75 2.75 0 002 5.75v9.5A2.75 2.75 0 004.75 18h9.5A2.75 2.75 0 0017 15.25V10a.75.75 0 00-1.5 0v5.25c0 .69-.56 1.25-1.25 1.25h-9.5c-.69 0-1.25-.56-1.25-1.25v-9.5z" />
                                     </svg>
-                                    Edit Profile
+                                    {t('profileEditBtn')}
                                 </Link>
 
-                                <p className="mt-5 text-sm text-slate-400"> Total Money Spent </p>
+                                <p className="mt-5 text-sm text-slate-400"> {t('profileTotalSpent')} </p>
                                 <p className="mt-1 text-2xl font-bold text-white">{user.totalAmount}</p>
                             </div>
 
                             {/* horizontal stat cards */}
                             <div className="mt-8 flex w-full items-stretch gap-2 overflow-x-auto sm:gap-4">
                                 <div className="min-w-[80px] flex-1 rounded-2xl border border-slate-800 bg-slate-900/95 p-3 text-center sm:min-w-[180px] sm:p-4">
-                                    <p className="text-xs uppercase text-slate-400 sm:text-sm">Total Wallets</p>
+                                    <p className="text-xs uppercase text-slate-400 sm:text-sm">{t('profileTotalWallets')}</p>
                                     <p className="mt-2 text-xl font-semibold text-white sm:mt-3 sm:text-2xl">{user.totalWallets}</p>
                                 </div>
                                 <div className="min-w-[80px] flex-1 rounded-2xl border border-slate-800 bg-slate-900/95 p-3 text-center sm:min-w-[180px] sm:p-4">
-                                    <p className="text-xs uppercase text-slate-400 sm:text-sm">Total Expenses</p>
+                                    <p className="text-xs uppercase text-slate-400 sm:text-sm">{t('profileTotalExpenses')}</p>
                                     <p className="mt-2 text-xl font-semibold text-white sm:mt-3 sm:text-2xl">{user.totalExpenses}</p>
                                 </div>
                                 <div className="min-w-[80px] flex-1 rounded-2xl border border-slate-800 bg-slate-900/95 p-3 text-center sm:min-w-[180px] sm:p-4">
-                                    <p className="text-xs uppercase text-slate-400 sm:text-sm">Days Joined</p>
+                                    <p className="text-xs uppercase text-slate-400 sm:text-sm">{t('profileDaysJoined')}</p>
                                     <p className="mt-2 text-xl font-semibold text-white sm:mt-3 sm:text-2xl">{daysSinceJoined}</p>
                                 </div>
                             </div>
 
                             {/* contact and joined date */}
                             <div className="mt-8 flex flex-col gap-3 text-center sm:text-left items-center justify-center">
-                                <p className="text-sm text-slate-300">Email: <span className="font-medium text-white">{user.email}</span></p>
+                                <p className="text-sm text-slate-300">{t('profileEmail')}: <span className="font-medium text-white">{user.email}</span></p>
                                 {user.phone_number && (
-                                    <p className="text-sm text-slate-300">Phone: <span className="font-medium text-white">{user.phone_number}</span></p>
+                                    <p className="text-sm text-slate-300">{t('profilePhone')}: <span className="font-medium text-white">{user.phone_number}</span></p>
                                 )}
-                                <p className="text-sm text-slate-300">Joined: <span className="font-medium text-white">{new Date(user.created_at).toLocaleDateString()}</span></p>
+                                <p className="text-sm text-slate-300">{t('profileJoined')}: <span className="font-medium text-white">{new Date(user.created_at).toLocaleDateString()}</span></p>
                             </div>
                         </>
                     ) : null}

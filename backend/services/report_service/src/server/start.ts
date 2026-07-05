@@ -3,6 +3,7 @@ import { ReportUsecase } from "../application/usecases/report.js";
 import { ReportServiceService } from "../../pb/report.js";
 import { ExpenseServiceClient } from "../../pb/expense.js";
 import { UserServiceClient } from "../../pb/user.js";
+import { WalletServiceClient } from "../../pb/wallet.js";
 import * as grpc from "@grpc/grpc-js";
 
 export function startServer() {
@@ -11,6 +12,9 @@ export function startServer() {
   const expenseServicePort = process.env.EXPENSE_SERVICE_PORT || "50053";
   const userServiceHost = process.env.USER_SERVICE_HOST || "localhost";
   const userServicePort = process.env.USER_SERVICE_PORT || "3000";
+
+  const walletServiceHost = process.env.WALLET_SERVICE_HOST || "localhost";
+  const walletServicePort = process.env.WALLET_SERVICE_PORT || "50051";
 
   const expenseService = new ExpenseServiceClient(
     `${expenseServiceHost}:${expenseServicePort}`,
@@ -22,7 +26,12 @@ export function startServer() {
     grpc.credentials.createInsecure(),
   );
 
-  const reportUsecase = new ReportUsecase(expenseService, userService);
+  const walletService = new WalletServiceClient(
+    `${walletServiceHost}:${walletServicePort}`,
+    grpc.credentials.createInsecure(),
+  );
+
+  const reportUsecase = new ReportUsecase(expenseService, userService, walletService);
   const reportHandler = new ReportHandler(reportUsecase);
   const grpcServer = new grpc.Server();
 

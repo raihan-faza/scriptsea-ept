@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { SubmitLoginForm } from "./actions/actions"
 import { authClient } from "@/lib/auth-client"
+import { useLanguage } from "@/components/providers/LanguageProvider"
 
 export default function Login() {
   const router = useRouter()
@@ -12,6 +13,8 @@ export default function Login() {
   const [state, formAction, isPending] = useActionState(SubmitLoginForm, null)
   const [oauthError, setOauthError] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const { t } = useLanguage()
 
   useEffect(() => {
     if (session) {
@@ -26,20 +29,37 @@ export default function Login() {
 
       const params = new URLSearchParams(window.location.search)
       const error = params.get("error")
+      const message = params.get("message")
+
+      let errorTimer: NodeJS.Timeout
+      let messageTimer: NodeJS.Timeout
+
       if (error) {
         const decoded = decodeURIComponent(error)
         const msg = (decoded.includes("Invalid_or_missing_invitation_code") || decoded.toLowerCase().includes("invitation"))
-          ? "You need to register first"
+          ? t("loginNeedRegisterFirst")
           : decoded;
         setErrorMessage(msg)
 
-        const timer = setTimeout(() => {
+        errorTimer = setTimeout(() => {
           setErrorMessage(null)
         }, 6000)
-        return () => clearTimeout(timer)
+      }
+
+      if (message) {
+        setSuccessMessage(decodeURIComponent(message))
+
+        messageTimer = setTimeout(() => {
+          setSuccessMessage(null)
+        }, 6000)
+      }
+
+      return () => {
+        if (errorTimer) clearTimeout(errorTimer)
+        if (messageTimer) clearTimeout(messageTimer)
       }
     }
-  }, [])
+  }, [t])
 
   if (isSessionPending) {
     return (
@@ -75,7 +95,7 @@ export default function Login() {
 
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-slate-950 px-4 py-8 sm:py-12 text-slate-100">
-      {/* Toast Alert */}
+      {/* Toast Alert Error */}
       {errorMessage && (
         <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 flex max-w-[90vw] gap-2.5 sm:gap-3 items-center rounded-xl sm:rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs sm:text-sm text-red-400 shadow-xl backdrop-blur duration-300">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0">
@@ -86,6 +106,25 @@ export default function Login() {
             onClick={() => setErrorMessage(null)}
             className="ml-1 sm:ml-2 rounded-lg p-0.5 text-red-400/70 hover:bg-red-500/20 hover:text-red-400 transition-all"
             aria-label="Close error message"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="h-3.5 w-3.5 sm:h-4 sm:w-4">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      )}
+
+      {/* Toast Alert Success */}
+      {successMessage && (
+        <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2 flex max-w-[90vw] gap-2.5 sm:gap-3 items-center rounded-xl sm:rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs sm:text-sm text-emerald-400 shadow-xl backdrop-blur duration-300">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+          </svg>
+          <span className="font-medium">{successMessage}</span>
+          <button
+            onClick={() => setSuccessMessage(null)}
+            className="ml-1 sm:ml-2 rounded-lg p-0.5 text-emerald-400/70 hover:bg-emerald-500/20 hover:text-emerald-400 transition-all"
+            aria-label="Close success message"
           >
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="h-3.5 w-3.5 sm:h-4 sm:w-4">
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -112,7 +151,7 @@ export default function Login() {
           >
             <path d="M19 12H5M12 5l-7 7 7 7" />
           </svg>
-          Back to home
+          {t("navHome")}
         </Link>
       </div>
 
@@ -127,10 +166,10 @@ export default function Login() {
             Gruper
           </Link>
           <h1 className="mt-1 sm:mt-3 text-base sm:text-2xl font-semibold text-white">
-            Welcome back
+            {t("loginWelcome")}
           </h1>
           <p className="mt-1 sm:mt-2 text-[11px] sm:text-sm text-slate-400">
-            Sign in to manage and split your group expenses.
+            {t("loginSubtitle")}
           </p>
         </div>
 
@@ -163,7 +202,7 @@ export default function Login() {
               htmlFor="email"
               className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"
             >
-              Email
+              {t("loginEmail")}
             </label>
             <input
               id="email"
@@ -182,7 +221,7 @@ export default function Login() {
                 htmlFor="password"
                 className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"
               >
-                Password
+                {t("loginPassword")}
               </label>
             </div>
             <input
@@ -222,10 +261,10 @@ export default function Login() {
                     d="M4 12a8 8 0 018-8v8H4z"
                   />
                 </svg>
-                Logging in…
+                {t("loginLoggingIn")}
               </>
             ) : (
-              "Sign in"
+              t("loginSignInBtn")
             )}
           </button>
         </form>
@@ -237,7 +276,7 @@ export default function Login() {
           </div>
           <div className="relative flex justify-center text-[10px] sm:text-xs uppercase">
             <span className="bg-slate-900 px-2 text-slate-400">
-              Or continue with
+              {t("loginOrContinueWith")}
             </span>
           </div>
         </div>
@@ -274,12 +313,12 @@ export default function Login() {
 
         {/* Footer */}
         <div className="mt-6 sm:mt-8 text-center text-xs sm:text-sm text-slate-400">
-          Don't have an account?{" "}
+          {t("loginNoAccount")}{" "}
           <Link
             href="/register"
-            className="font-semibold text-cyan-450 hover:text-cyan-400 transition-colors"
+            className="font-semibold text-cyan-400 hover:underline transition-colors"
           >
-            Sign up
+            {t("loginSignUpLink")}
           </Link>
         </div>
       </div>

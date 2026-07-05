@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { SubmitRegisterForm, VerifyInvitationCode } from "./actions/actions"
 import { authClient } from "@/lib/auth-client"
+import { useLanguage } from "@/components/providers/LanguageProvider"
 
 export default function Register() {
   const router = useRouter()
@@ -16,6 +17,7 @@ export default function Register() {
   const [modalError, setModalError] = useState<string | null>(null)
   const [isVerifying, setIsVerifying] = useState(false)
   const [inviteCode, setInviteCode] = useState("")
+  const { t } = useLanguage()
 
   useEffect(() => {
     if (session) {
@@ -115,7 +117,7 @@ export default function Register() {
           >
             <path d="M19 12H5M12 5l-7 7 7 7" />
           </svg>
-          Back to home
+          {t("navHome")}
         </Link>
       </div>
 
@@ -130,10 +132,10 @@ export default function Register() {
             Gruper
           </Link>
           <h1 className="mt-1 sm:mt-3 text-base sm:text-2xl font-semibold text-white">
-            Create your account
+            {t("registerCreateAccount")}
           </h1>
           <p className="mt-1 sm:mt-2 text-[11px] sm:text-sm text-slate-400">
-            Join Gruper to manage and split group expenses easily.
+            {t("registerSubtitle")}
           </p>
         </div>
 
@@ -167,7 +169,7 @@ export default function Register() {
                 htmlFor="first_name"
                 className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"
               >
-                First name <span className="text-cyan-400">*</span>
+                {t("registerFirstName")} <span className="text-cyan-400">*</span>
               </label>
               <input
                 id="first_name"
@@ -184,7 +186,7 @@ export default function Register() {
                 htmlFor="last_name"
                 className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"
               >
-                Last name <span className="text-cyan-400">*</span>
+                {t("registerLastName")} <span className="text-cyan-400">*</span>
               </label>
               <input
                 id="last_name"
@@ -203,7 +205,7 @@ export default function Register() {
               htmlFor="username"
               className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"
             >
-              Username <span className="text-cyan-400">*</span>
+              {t("registerUsername")} <span className="text-cyan-400">*</span>
             </label>
             <input
               id="username"
@@ -221,7 +223,7 @@ export default function Register() {
               htmlFor="email"
               className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"
             >
-              Email address <span className="text-cyan-400">*</span>
+              {t("registerEmail")} <span className="text-cyan-400">*</span>
             </label>
             <input
               id="email"
@@ -240,8 +242,7 @@ export default function Register() {
                 htmlFor="phone_number"
                 className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate"
               >
-                <span className="hidden sm:inline">Phone number </span>
-                <span className="sm:hidden">Phone </span>
+                <span>{t("registerPhone")} </span>
                 <span className="text-slate-500 font-normal text-[9px] sm:text-xs">(opt)</span>
               </label>
               <input
@@ -258,8 +259,7 @@ export default function Register() {
                 htmlFor="invitation_code"
                 className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 truncate"
               >
-                <span className="hidden sm:inline">Invitation Code</span>
-                <span className="sm:hidden">Invite Code</span> <span className="text-cyan-400">*</span>
+                <span>{t("registerInvitationCode")}</span> <span className="text-cyan-400">*</span>
               </label>
               <input
                 id="invitation_code"
@@ -280,7 +280,7 @@ export default function Register() {
               htmlFor="password"
               className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"
             >
-              Password <span className="text-cyan-400">*</span>
+              {t("registerPassword")} <span className="text-cyan-400">*</span>
             </label>
             <input
               id="password"
@@ -302,7 +302,7 @@ export default function Register() {
             {isPending ? (
               <>
                 <svg
-                  className="h-4 w-4 animate-spin text-white"
+                  className="h-4 w-4 animate-spin text-slate-950"
                   viewBox="0 0 24 24"
                   fill="none"
                 >
@@ -320,10 +320,10 @@ export default function Register() {
                     d="M4 12a8 8 0 018-8v8H4z"
                   />
                 </svg>
-                Creating account…
+                {t("registerCreatingAccount")}
               </>
             ) : (
-              "Sign up"
+              t("registerSignUpBtn")
             )}
           </button>
         </form>
@@ -335,7 +335,7 @@ export default function Register() {
           </div>
           <div className="relative flex justify-center text-[10px] sm:text-xs uppercase">
             <span className="bg-slate-900 px-2 text-slate-400">
-              Or continue with
+              {t("loginOrContinueWith")}
             </span>
           </div>
         </div>
@@ -372,12 +372,12 @@ export default function Register() {
 
         {/* Footer */}
         <div className="mt-6 sm:mt-8 text-center text-xs sm:text-sm text-slate-400">
-          Already have an account?{" "}
+          {t("registerAlreadyHaveAccount")}{" "}
           <Link
             href="/login"
             className="font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
           >
-            Log in
+            {t("registerLoginLink")}
           </Link>
         </div>
       </div>
@@ -386,9 +386,9 @@ export default function Register() {
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm transition-all duration-300">
           <div className="relative w-full max-w-md rounded-2xl sm:rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-8 shadow-2xl">
-            <h2 className="text-lg sm:text-xl font-semibold text-white">Enter Invitation Code</h2>
+            <h2 className="text-lg sm:text-xl font-semibold text-white">{t("registerCodeModalTitle")}</h2>
             <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-slate-400">
-              An invitation code is required to sign up via Google.
+              {t("registerCodeModalSubtitle")}
             </p>
 
             {modalError && (
@@ -432,7 +432,7 @@ export default function Register() {
                   disabled={isVerifying}
                   className="flex-1 rounded-full border border-slate-700 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-slate-300 transition duration-200 hover:bg-slate-800"
                 >
-                  Cancel
+                  {t("registerCancel")}
                 </button>
                 <button
                   type="submit"
@@ -442,7 +442,7 @@ export default function Register() {
                   {isVerifying ? (
                     <>
                       <svg
-                        className="h-4 w-4 animate-spin text-white"
+                        className="h-4 w-4 animate-spin text-slate-950"
                         viewBox="0 0 24 24"
                         fill="none"
                       >
@@ -460,10 +460,10 @@ export default function Register() {
                           d="M4 12a8 8 0 018-8v8H4z"
                         />
                       </svg>
-                      Verifying…
+                      {t("registerVerifying")}
                     </>
                   ) : (
-                    "Continue"
+                    t("registerContinue")
                   )}
                 </button>
               </div>

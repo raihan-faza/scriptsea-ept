@@ -55,7 +55,7 @@ export async function SubmitRegisterForm(prevState: RegisterState | null, formDa
   }
 
   if (success) {
-    redirect("/login")
+    redirect("/login?message=Check%20your%20email%20to%20verify%20your%20account")
   }
 
   return {}

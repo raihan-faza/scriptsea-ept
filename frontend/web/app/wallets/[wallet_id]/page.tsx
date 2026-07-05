@@ -13,9 +13,11 @@ import { createExpenseRepository } from '@/lib/db/repositories/expense.repositor
 import { createWalletMemberRepository } from '@/lib/db/repositories/wallet-member.repository'
 
 import { GetUserProfile } from '@/app/api/user/user'
+import { useLanguage } from '@/components/providers/LanguageProvider'
 
 export default function WalletDetail({ params }: { params: Promise<{ wallet_id: string }> }) {
     const router = useRouter()
+    const { t } = useLanguage()
     const { wallet_id } = use(params)
     const userId = useUserId()
     const db = useDatabase()
@@ -27,6 +29,8 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
+        if (!userId || !db) return
+
         async function loadData() {
             setIsLoading(true)
             setError(null)
@@ -178,7 +182,6 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
                         }
                         expensesData = await expenseRepo.findByWalletAll(wallet_id)
                         await renderData(walletData, membersData, expensesData)
-                        setIsLoading(false)
                     }
                 }
 
@@ -327,7 +330,7 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
                         <div className="absolute inset-0 rounded-full border-4 border-slate-800"></div>
                         <div className="absolute inset-0 rounded-full border-4 border-t-cyan-400 animate-spin"></div>
                     </div>
-                    <p className="text-sm text-slate-400">Loading wallet details...</p>
+                    <p className="text-sm text-slate-400">{t('walletDetailsLoading')}</p>
                 </div>
             </main>
         )
@@ -338,9 +341,9 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
             <main className="min-h-screen bg-slate-950 text-slate-100">
                 <Navbar />
                 <div className="mx-auto max-w-4xl px-4 py-20 text-center">
-                    <h2 className="text-xl font-semibold text-slate-300">{error || "Wallet not found"}</h2>
+                    <h2 className="text-xl font-semibold text-slate-300">{error || t('walletDetailsNotFound')}</h2>
                     <Link href="/wallets" className="mt-4 inline-block text-sm text-cyan-400 hover:underline">
-                        Back to Wallets
+                        {t('walletDetailsBack')}
                     </Link>
                 </div>
             </main>
@@ -366,15 +369,15 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
                 <div className="rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-6">
                     <div className="mb-4 sm:mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div className="text-left">
-                            <p className="text-xs sm:text-sm text-cyan-400 uppercase tracking-[0.3em]">Wallet</p>
+                            <p className="text-xs sm:text-sm text-cyan-400 uppercase tracking-[0.3em]">{t('expenseFormWallet')}</p>
                             <h1 className="mt-1 sm:mt-2 text-xl sm:text-2xl font-semibold text-white">{wallet.name}</h1>
                             <div className="mt-3 grid grid-cols-2 gap-4">
                                 <div>
-                                    <p className="text-[10px] sm:text-xs text-slate-400">Total balance</p>
+                                    <p className="text-[10px] sm:text-xs text-slate-400">{t('walletDetailsTotalBalance')}</p>
                                     <p className="text-sm sm:text-base font-semibold text-white mt-0.5">{wallet.balance}</p>
                                 </div>
                                 <div>
-                                    <p className="text-[10px] sm:text-xs text-slate-400">Available balance to use</p>
+                                    <p className="text-[10px] sm:text-xs text-slate-400">{t('walletDetailsAvailableBalance')}</p>
                                     <p className="text-sm sm:text-base font-semibold text-cyan-400 mt-0.5">{wallet.availableBalance}</p>
                                 </div>
                             </div>
@@ -386,7 +389,7 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
                                     href={`/wallets/${wallet.id}/dashboard`}
                                     className="rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-bold shadow-md transition hover:-translate-y-0.5 w-full sm:w-auto text-center"
                                 >
-                                    Go to Dashboard
+                                    {t('walletDetailsGoToDashboard')}
                                 </Link>
                             </div>
                         )}
@@ -394,7 +397,7 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
 
                     <div className="mt-4 sm:mt-6 grid gap-3 sm:gap-4 sm:grid-cols-2">
                         <div className="rounded-lg sm:rounded-xl border border-slate-800 bg-slate-900/90 p-3.5 sm:p-4">
-                            <p className="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Members</p>
+                            <p className="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">{t('walletDetailsMembers')}</p>
                             <ul className="mt-2 sm:mt-3 space-y-2">
                                 {members.map((m) => (
                                     <li key={m.id} className="flex items-center justify-between">
@@ -402,27 +405,27 @@ export default function WalletDetail({ params }: { params: Promise<{ wallet_id: 
                                             <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-slate-800/40 flex items-center justify-center text-[10px] sm:text-xs text-slate-200">{m.name[0]?.toUpperCase() || 'U'}</div>
                                             <span className="text-xs sm:text-sm text-white">{m.name}</span>
                                         </div>
-                                        {wallet.owner === m.id && <span className="text-[10px] sm:text-xs text-cyan-300">Owner</span>}
+                                        {wallet.owner === m.id && <span className="text-[10px] sm:text-xs text-cyan-300">{t('walletDetailsOwner')}</span>}
                                     </li>
                                 ))}
                             </ul>
                         </div>
 
                         <div className="rounded-lg sm:rounded-xl border border-slate-800 bg-slate-900/90 p-3.5 sm:p-4">
-                            <p className="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">Recent expenses</p>
+                            <p className="text-[10px] sm:text-xs text-slate-400 uppercase font-semibold">{t('walletDetailsRecentExpenses')}</p>
                             <div className="mt-2 sm:mt-3 space-y-3">
                                 {expensesList.length > 0 ? (
                                     expensesList.map((e) => (
                                         <div key={e.id} className="flex items-center justify-between gap-4">
                                             <div className="min-w-0 flex-1">
                                                 <p className="text-xs sm:text-sm font-medium text-white truncate">{e.title}</p>
-                                                <p className="text-[10px] sm:text-xs text-slate-400 truncate">by {e.user} • {new Date(e.time).toLocaleDateString()}</p>
+                                                <p className="text-[10px] sm:text-xs text-slate-400 truncate">{t('expenseDetailRecordedBy')} {e.user} • {new Date(e.time).toLocaleDateString()}</p>
                                             </div>
                                             <div className="text-xs sm:text-sm font-semibold text-white shrink-0">{e.total}</div>
                                         </div>
                                     ))
                                 ) : (
-                                    <p className="text-xs sm:text-sm text-slate-400">No recent expenses to show</p>
+                                    <p className="text-xs sm:text-sm text-slate-400">{t('walletDetailsNoExpenses')}</p>
                                 )}
                             </div>
                         </div>

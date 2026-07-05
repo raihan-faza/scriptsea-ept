@@ -18,6 +18,10 @@ message GenerateReportRequest {
    string date_start = 3;
    string date_end = 4;
    string template_name = 5;
+   repeated string honorarium_keywords = 6;
+   repeated string pengiriman_keywords = 7;
+   repeated string pulsa_keywords = 8;
+   string receipt_pattern = 9;
 }
 
 message GenerateReportResponse {

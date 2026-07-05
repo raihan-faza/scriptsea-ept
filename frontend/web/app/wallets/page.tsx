@@ -1,6 +1,7 @@
 'use client'
 
 import Navbar from '@/components/Navbar'
+import LoadingSpinner from '@/components/ui/LoadingSpinner'
 import BackToTopButton from '@/components/BackToTopButton'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
@@ -19,6 +20,8 @@ import { useDatabase } from '@/lib/db/hooks'
 import { createWalletRepository } from '@/lib/db/repositories/wallet.repository'
 import { createWalletMemberRepository } from '@/lib/db/repositories/wallet-member.repository'
 import { AnimatePresence, motion } from 'framer-motion'
+import { useToast } from '@/components/providers/toast-provider'
+import { useLanguage } from '@/components/providers/LanguageProvider'
 
 type Wallet = {
   id: string
@@ -32,10 +35,12 @@ type Wallet = {
 export default function Wallets() {
   const { data: session } = authClient.useSession()
   const userId = useUserId()
+  const { locale, t } = useLanguage()
   const [wallets, setWallets] = useState<Wallet[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const db = useDatabase()
+  const { showToast } = useToast()
 
   // Filter & Modal States
   const [filter, setFilter] = useState<'all' | 'owned' | 'joined'>('all')
@@ -48,6 +53,8 @@ export default function Wallets() {
   const [isMyRequestsLoading, setIsMyRequestsLoading] = useState(false)
 
   useEffect(() => {
+    if (!userId || !db) return
+
     async function fetchWallets() {
       setIsLoading(true)
       setError(null)
@@ -87,7 +94,6 @@ export default function Wallets() {
           console.log("localWallets", localWallets)
           if (localWallets.length > 0) {
             setWallets(localWallets.map(normalizeWallet))
-            setIsLoading(false)
           }
 
           // 2. Fetch from server in background
@@ -190,14 +196,8 @@ export default function Wallets() {
                 const members = await GetWalletMembers(id)
                 const count = Array.isArray(members) ? members.length : 0
                 const currentUserId = userId || 'offline-user'
-                const isOwner = String(item.owner_id ?? '') === String(currentUserId)
-                const otherMembers = Array.isArray(members) ? members.filter((m: any) => String(m.user_id ?? m.userId) !== String(item.owner_id)) : []
-                const allocatedToOthers = otherMembers.reduce((sum: number, m: any) => sum + (m.allocation_limit ?? m.allocation ?? 0), 0)
                 const currentUserMember = Array.isArray(members) ? members.find((m: any) => String(m.user_id ?? m.userId) === String(currentUserId)) : null
-                const walletTotalBalance = Number(item.total_balance ?? item.balance ?? 0)
-                const currentUserAllocationLimit = isOwner
-                  ? Math.max(0, walletTotalBalance - allocatedToOthers)
-                  : (currentUserMember ? (currentUserMember.allocation_limit ?? currentUserMember.allocation ?? 0) : 0)
+                const currentUserAllocationLimit = currentUserMember ? (currentUserMember.allocation_limit ?? currentUserMember.allocation ?? 0) : 0
                 const currentUserAllocationUsed = currentUserMember ? (currentUserMember.allocation_used ?? currentUserMember.allocation_used ?? 0) : 0
                 const currentUserAvailableBalance = currentUserAllocationLimit - currentUserAllocationUsed
                 return { ...item, member_count: count, available_balance: currentUserAvailableBalance }
@@ -211,7 +211,7 @@ export default function Wallets() {
         }
       } catch (err) {
         console.error(err)
-        setError('Failed to load wallets. Please try again.')
+        setError(t('walletsErrorLoad'))
       } finally {
         setIsLoading(false)
       }
@@ -323,6 +323,7 @@ export default function Wallets() {
     try {
       await ApproveJoinRequest(walletId, requestId, 0)
       setPendingRequests((prev) => prev.filter((r) => r.id !== requestId))
+      showToast(t("walletsToastAllocate"), walletId)
     } catch (err: any) {
       console.error("Failed to approve request:", err)
       setActionError(err.message || "Failed to approve request.")
@@ -354,7 +355,7 @@ export default function Wallets() {
       <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
           <p className="text-sm font-semibold uppercase tracking-[0.3em] text-cyan-400">
-            Wallets
+            {t('walletsTitle')}
           </p>
           {/* <h1 className="mt-1 sm:mt-3 text-lg sm:text-4xl font-semibold tracking-tight text-white">
             Your wallet groups
@@ -377,7 +378,7 @@ export default function Wallets() {
                   : 'text-slate-400 hover:text-slate-200'
                   }`}
               >
-                {f}
+                {f === 'all' ? t('walletsFilterAll') : f === 'owned' ? t('walletsFilterOwned') : t('walletsFilterJoined')}
               </button>
             ))}
           </div>
@@ -404,7 +405,7 @@ export default function Wallets() {
                 d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-9-3.5h5.25c.621 0 1.125.504 1.125 1.125v3.026a2.999 2.999 0 0 1-5.196 2.027H6.75a2.25 2.25 0 0 1-2.25-2.25V6.75a2.25 2.25 0 0 1 2.25-2.25Z"
               />
             </svg>
-            <span className="whitespace-nowrap">Pending Join Requests</span>
+            <span className="whitespace-nowrap">{t('walletsPendingRequests')}</span>
             {pendingRequests.length > 0 && (
               <span className="flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-rose-500 text-[8px] sm:text-[10px] font-bold text-white ring-2 ring-slate-950">
                 {pendingRequests.length > 5 ? '5+' : pendingRequests.length}
@@ -416,24 +417,9 @@ export default function Wallets() {
         {/* Wallets Grid */}
         <div className="mt-5 sm:mt-10 grid grid-cols-2 gap-2.5 sm:gap-6 lg:grid-cols-3">
           {isLoading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="animate-pulse rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-900/95 p-2.5 sm:p-6 shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)]"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4">
-                  <div className="space-y-1 sm:space-y-2.5">
-                    <div className="h-2 w-12 rounded bg-slate-700" />
-                    <div className="h-4 w-20 rounded bg-slate-700" />
-                  </div>
-                  <div className="h-4 w-12 rounded-full bg-slate-700 w-fit" />
-                </div>
-                <div className="mt-2.5 sm:mt-6 rounded-lg sm:rounded-xl bg-slate-950/80 p-2 sm:p-5 ring-1 ring-slate-700/80 space-y-1 sm:space-y-2.5">
-                  <div className="h-2 w-10 rounded bg-slate-700" />
-                  <div className="h-4 w-16 rounded bg-slate-700" />
-                </div>
-              </div>
-            ))
+            <div className="col-span-full py-10">
+              <LoadingSpinner message={t('walletsLoading')} fullPage={false} />
+            </div>
           ) : error ? (
             <div className="col-span-full flex flex-col items-center justify-center rounded-xl sm:rounded-2xl border border-red-800/40 bg-red-900/10 py-10 sm:py-16 gap-3">
               <p className="text-red-400 text-xs sm:text-sm font-medium">{error}</p>
@@ -441,7 +427,7 @@ export default function Wallets() {
                 onClick={() => window.location.reload()}
                 className="rounded-full border border-red-700/40 bg-red-500/10 px-4 py-1.5 sm:px-5 sm:py-2 text-[10px] sm:text-sm font-semibold text-red-300 transition hover:bg-red-500/20"
               >
-                Retry
+                {t('walletsRetry')}
               </button>
             </div>
           ) : filteredWallets.length > 0 ? (
@@ -452,11 +438,13 @@ export default function Wallets() {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4">
                     <div className="min-w-0 flex-1">
-                      <p className="text-[9px] sm:text-xs font-medium uppercase tracking-[0.15em] text-slate-400">{wallet.role}</p>
+                      <p className="text-[9px] sm:text-xs font-medium uppercase tracking-[0.15em] text-slate-400">
+                        {locale === 'id' && wallet.role.toLowerCase() === 'owner' ? 'Pemilik' : locale === 'id' && wallet.role.toLowerCase() === 'member' ? 'Anggota' : wallet.role}
+                      </p>
                       <h2 className="mt-0.5 sm:mt-2 text-xs sm:text-xl font-semibold text-white truncate">{wallet.name}</h2>
                     </div>
                     <span className="rounded-full bg-cyan-500/15 px-1.5 py-0.5 sm:px-3 sm:py-1 text-[9px] sm:text-sm font-semibold text-cyan-300 ring-1 ring-cyan-400/20 shrink-0 w-fit">
-                      {wallet.members} members
+                      {wallet.members} {t('walletsMembersCount')}
                     </span>
                   </div>
 
@@ -467,7 +455,7 @@ export default function Wallets() {
                         <p className="mt-0.5 sm:mt-2 text-xs sm:text-xl font-semibold text-white truncate">{wallet.balance}</p>
                       </div> */}
                       <div>
-                        <p className="text-[8px] sm:text-xs uppercase tracking-[0.15em] text-slate-500 whitespace-nowrap">Available to use</p>
+                        <p className="text-[8px] sm:text-xs uppercase tracking-[0.15em] text-slate-500 whitespace-nowrap">{t('walletsAvailableToUse')}</p>
                         <p className="mt-0.5 sm:mt-2 text-xs sm:text-xl font-semibold text-cyan-400 truncate">{wallet.availableBalance}</p>
                       </div>
                     </div>
@@ -478,7 +466,11 @@ export default function Wallets() {
           ) : (
             <div className="col-span-full flex items-center justify-center rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-900/50 py-10 sm:py-16">
               <p className="text-xs sm:text-sm text-slate-400">
-                {wallets.length === 0 ? 'No wallets found' : `No ${filter} wallets found`}
+                {wallets.length === 0
+                  ? t('walletsNoWallets')
+                  : filter === 'owned'
+                    ? t('walletsNoOwned')
+                    : t('walletsNoJoined')}
               </p>
             </div>
           )}
@@ -500,9 +492,9 @@ export default function Wallets() {
               {/* Header */}
               <div className="mb-4 flex items-center justify-between border-b border-slate-800/80 pb-3 sm:pb-4 shrink-0">
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-white">Pending Join Requests</h3>
+                  <h3 className="text-lg sm:text-xl font-bold text-white">{t('walletsPendingRequests')}</h3>
                   <p className="text-[10px] sm:text-xs text-slate-400 mt-0.5">
-                    Manage requests to join your owned group wallets.
+                    {t('walletsManageRequestsDesc')}
                   </p>
                 </div>
                 <button
@@ -534,7 +526,7 @@ export default function Wallets() {
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Incoming Requests ({pendingRequests.length})
+                  {t('walletsIncomingRequests')} ({pendingRequests.length})
                 </button>
                 <button
                   type="button"
@@ -545,7 +537,7 @@ export default function Wallets() {
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  My Sent Requests ({myPendingRequests.length})
+                  {t('walletsSentRequests')} ({myPendingRequests.length})
                 </button>
               </div>
 
@@ -565,11 +557,11 @@ export default function Wallets() {
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                       </svg>
-                      <p className="text-xs text-slate-400">Loading requests...</p>
+                      <p className="text-xs text-slate-400">{t('walletsLoadingRequests')}</p>
                     </div>
                   ) : pendingRequests.length === 0 ? (
                     <div className="text-center py-12 text-slate-400 text-xs sm:text-sm">
-                      No incoming join requests found.
+                      {t('walletsNoIncomingRequests')}
                     </div>
                   ) : (
                     pendingRequests.map((req) => (
@@ -583,10 +575,10 @@ export default function Wallets() {
                             <span className="text-[10px] text-slate-500">({req.userId.slice(0, 8)})</span>
                           </div>
                           <div className="text-[11px] text-[#8B85D4] font-medium">
-                            To join: <span className="text-slate-300 font-normal">{req.walletName}</span>
+                            {t('walletsToJoin')} <span className="text-slate-300 font-normal">{req.walletName}</span>
                           </div>
                           <div className="text-[9px] text-slate-500">
-                            Requested: {new Date(req.createdAt).toLocaleDateString(undefined, {
+                            {t('walletsRequested')} {new Date(req.createdAt).toLocaleDateString(undefined, {
                               month: 'short',
                               day: 'numeric',
                               hour: '2-digit',
@@ -602,14 +594,14 @@ export default function Wallets() {
                             onClick={() => handleReject(req.walletId, req.id)}
                             className="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-rose-500/30 hover:bg-rose-500/10 text-slate-300 hover:text-rose-400 text-xs font-semibold transition"
                           >
-                            Reject
+                            {t('walletsReject')}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleApprove(req.walletId, req.id)}
                             className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold shadow-md transition"
                           >
-                            Approve
+                            {t('walletsApprove')}
                           </button>
                         </div>
                       </div>
@@ -622,11 +614,11 @@ export default function Wallets() {
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                       </svg>
-                      <p className="text-xs text-slate-400">Loading your requests...</p>
+                      <p className="text-xs text-slate-400">{t('walletsLoadingMyRequests')}</p>
                     </div>
                   ) : myPendingRequests.length === 0 ? (
                     <div className="text-center py-12 text-slate-400 text-xs sm:text-sm">
-                      No sent join requests found.
+                      {t('walletsNoSentRequests')}
                     </div>
                   ) : (
                     myPendingRequests.map((req) => (
@@ -639,10 +631,10 @@ export default function Wallets() {
                             <span className="font-semibold text-slate-100 text-sm">{req.walletName}</span>
                           </div>
                           <div className="text-[11px] text-[#8B85D4] font-medium">
-                            Status: <span className="capitalize text-amber-400 font-semibold">{req.status}</span>
+                            {t('walletsStatus')} <span className="capitalize text-amber-400 font-semibold">{locale === 'id' && req.status === 'pending' ? 'tertunda' : req.status}</span>
                           </div>
                           <div className="text-[9px] text-slate-500">
-                            Requested: {new Date(req.createdAt).toLocaleDateString(undefined, {
+                            {t('walletsRequested')} {new Date(req.createdAt).toLocaleDateString(undefined, {
                               month: 'short',
                               day: 'numeric',
                               hour: '2-digit',
@@ -663,7 +655,7 @@ export default function Wallets() {
                   onClick={() => setIsRequestsModalOpen(false)}
                   className="rounded-full border border-slate-700 px-5 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
                 >
-                  Close
+                  {t('walletsClose')}
                 </button>
               </div>
             </motion.div>

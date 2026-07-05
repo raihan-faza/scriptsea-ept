@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react"
 import Navbar from "@/components/Navbar"
+import { useLanguage } from "@/components/providers/LanguageProvider"
 
 export default function Home() {
   const aboutRef = useRef<HTMLElement | null>(null)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [showAbout, setShowAbout] = useState(false)
+  const { t } = useLanguage()
 
   useEffect(() => {
     // Check if logged_in cookie is set
@@ -44,26 +46,26 @@ export default function Home() {
       <section className="flex min-h-[calc(100vh-5.5rem)] justify-center items-center px-6">
         <div className="mx-auto flex h-full max-w-4xl flex-col items-center justify-center py-10 text-center">
           <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl lg:text-6xl">
-            Manage your group expenses now
+            {t("heroTitle")}
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base text-slate-300 sm:text-lg">
-            Keep everyone aligned with shared budgets, real-time expense tracking, and simple group wallet management.
+            {t("heroDescription")}
           </p>
 
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <a
               href={isLoggedIn ? "/wallets" : "/login"}
               className="inline-flex 
-              w-full items-center justify-center rounded-full bg-cyan-500 px-8 py-3 text-sm font-semibold text-white shadow-lg shadow-cyan-500/20 transition duration-300 hover:-translate-y-0.5 hover:bg-cyan-400 sm:w-auto"
+              w-full items-center justify-center rounded-full bg-cyan-500 px-8 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition duration-300 hover:-translate-y-0.5 hover:bg-cyan-400 sm:w-auto"
             >
-              Start now
+              {t("getStarted")}
             </a>
             <a
               href="#about"
               onClick={handleAboutClick}
               className="inline-flex w-full items-center justify-center rounded-full border border-slate-700 bg-slate-900/80 px-8 py-3 text-sm font-semibold text-slate-100 transition duration-300 hover:-translate-y-0.5 hover:border-slate-500 hover:bg-slate-800 sm:w-auto"
             >
-              About
+              {t("learnMore")}
             </a>
           </div>
         </div>
@@ -86,9 +88,9 @@ export default function Home() {
         >
           <div className="mx-auto flex h-full max-w-4xl flex-col items-center justify-center py-16 text-center space-y-10">
             <div>
-              <p className="text-sm uppercase tracking-[0.3em] text-cyan-400">About</p>
+              <p className="text-sm uppercase tracking-[0.3em] text-cyan-400">{t("learnMore")}</p>
               <h2 className="mt-4 text-3xl font-semibold text-white sm:text-4xl">
-                Build better groups with simple expense sharing
+                {t("featuresTitle")}
               </h2>
             </div>
 
@@ -97,21 +99,21 @@ export default function Home() {
 
             <div className="grid gap-6 lg:grid-cols-3">
               <div className="rounded-3xl border border-slate-800 bg-slate-900/95 p-6 text-left">
-                <h3 className="text-xl font-semibold text-white">Simple workflow</h3>
+                <h3 className="text-xl font-semibold text-white">{t("featureWorkflowTitle")}</h3>
                 <p className="mt-3 text-slate-300">
-                  Use shared wallets, assign expenses, and stay on top of spending with clarity and control.
+                  {t("featureWorkflowDesc")}
                 </p>
               </div>
               <div className="rounded-3xl border border-slate-800 bg-slate-900/95 p-6 text-left">
-                <h3 className="text-xl font-semibold text-white">Fast collaboration</h3>
+                <h3 className="text-xl font-semibold text-white">{t("featureCollabTitle")}</h3>
                 <p className="mt-3 text-slate-300">
-                  Invite friends or teammates, view recent expenses instantly, and know who paid what at a glance.
+                  {t("featureCollabDesc")}
                 </p>
               </div>
               <div className="rounded-3xl border border-slate-800 bg-slate-900/95 p-6 text-left">
-                <h3 className="text-xl font-semibold text-white">AI-Powered</h3>
+                <h3 className="text-xl font-semibold text-white">{t("featureAiTitle")}</h3>
                 <p className="mt-3 text-slate-300">
-                  Type freely. Let AI keep track of the expense for you.
+                  {t("featureAiDesc")}
                 </p>
               </div>
             </div>

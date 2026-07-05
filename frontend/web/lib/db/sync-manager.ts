@@ -142,11 +142,6 @@ export function createSyncManager(db: ScriptseaDatabase) {
 
     return {
         syncAll,
-
-        /**
-         * Listens to the window.online event and calls syncAll() when the browser comes online.
-         * Returns a cleanup function to remove the event listener.
-         */
         startAutoSync(userId: string): () => void {
             if (typeof window === 'undefined') {
                 return () => { };

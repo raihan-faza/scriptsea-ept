@@ -4,6 +4,8 @@ import { use, useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import { useLanguage } from "@/components/providers/LanguageProvider";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { useDatabase } from "@/lib/db/hooks";
 import { createExpenseRepository } from "@/lib/db/repositories/expense.repository";
 import { createWalletRepository } from "@/lib/db/repositories/wallet.repository";
@@ -59,6 +61,33 @@ export default function EditExpensePage({
   const { expense_id } = use(params);
   const db = useDatabase();
   const userId = useUserId();
+  const { locale, t } = useLanguage();
+
+  const getCategoryText = (catName: string) => {
+    const name = catName.toLowerCase()
+    if (name.includes('food')) return t('categoryFood') || 'Food & Groceries'
+    if (name.includes('transport')) return t('categoryTransportation') || 'Transportation'
+    if (name.includes('utilit')) return t('categoryUtilities') || 'Utilities'
+    if (name.includes('entertain')) return t('categoryEntertainment') || 'Entertainment'
+    if (name.includes('health')) return t('categoryHealth') || 'Health'
+    if (name.includes('shop')) return t('categoryShopping') || 'Shopping'
+    if (name.includes('other')) return t('categoryOther') || 'Other'
+    return catName
+  };
+
+  const getStatusText = (status: string) => {
+    const lower = status.toLowerCase()
+    if (['completed', 'paid', 'success'].includes(lower)) {
+      if (lower === 'completed') return t('expensesStatusCompleted')
+      if (lower === 'paid') return t('expensesStatusPaid')
+      return t('expensesStatusSuccess')
+    }
+    if (lower === 'pending') return t('expensesStatusPending')
+    if (lower === 'processing') return t('expensesStatusProcessing')
+    if (lower === 'failed') return t('expensesStatusFailed')
+    return status
+  };
+
   // Form State
   const [expenseName, setExpenseName] = useState("");
   const [expenseDetails, setExpenseDetails] = useState("");
@@ -107,7 +136,7 @@ export default function EditExpensePage({
   const handleCreateCategorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCategoryName.trim()) {
-      setCategoryError("Category name is required.");
+      setCategoryError(t('expenseFormCategoryNameRequired'));
       return;
     }
 
@@ -362,25 +391,14 @@ export default function EditExpensePage({
       router.push(`/expenses/${expense_id}`);
     } catch (err: any) {
       console.error("Error updating expense:", err);
-      setError(err.message || "Failed to update expense.");
+      setError(err.message || t('expenseEditToastFailed'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   if (isLoading) {
-    return (
-      <main className="min-h-screen bg-slate-950 text-slate-100">
-        <Navbar />
-        <div className="mx-auto max-w-5xl px-4 py-20 text-center">
-          <div className="relative mx-auto h-12 w-12 mb-4">
-            <div className="absolute inset-0 rounded-full border-4 border-slate-800"></div>
-            <div className="absolute inset-0 rounded-full border-4 border-t-cyan-400 animate-spin"></div>
-          </div>
-          <p className="text-sm text-slate-400">Loading expense details...</p>
-        </div>
-      </main>
-    );
+    return <LoadingSpinner message={t('expenseDetailLoading')} />;
   }
 
   return (
@@ -411,9 +429,9 @@ export default function EditExpensePage({
         {/* Edit Form Card */}
         <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-2xl">
           <div className="mb-6 border-b border-slate-800 pb-5">
-            <h1 className="text-xl sm:text-2xl font-black text-white">Edit Expense Details</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-white">{t('expenseEditTitle')}</h1>
             <p className="text-[10px] sm:text-xs text-slate-400 mt-1">
-              Modify the fields below to update the expense logs.
+              {t('expenseEditSubtitle')}
             </p>
           </div>
 
@@ -442,14 +460,14 @@ export default function EditExpensePage({
               {/* Expense Name */}
               <div className="form-control sm:col-span-2">
                 <label className="label">
-                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">Expense Name</span>
+                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">{t('expenseFormName') || 'Expense Name'}</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={expenseName}
                   onChange={(e) => setExpenseName(e.target.value)}
-                  placeholder="Enter name (e.g. Team Dinner)"
+                  placeholder={t('expenseFormNamePlaceholder') || 'Enter name (e.g. Team Dinner)'}
                   className="input input-bordered w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20"
                 />
               </div>
@@ -457,7 +475,7 @@ export default function EditExpensePage({
               {/* Category */}
               <div className="form-control">
                 <label className="label">
-                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">Category</span>
+                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">{t('expensesCategory') || 'Category'}</span>
                 </label>
                 <div className="relative w-full" ref={categoryDropdownRef}>
                   <button
@@ -466,7 +484,7 @@ export default function EditExpensePage({
                     className="w-full flex items-center justify-between rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-left text-xs sm:text-sm text-slate-100 shadow-sm transition duration-200 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20"
                   >
                     <span className="truncate">
-                      {category || "Select category"}
+                      {category ? getCategoryText(category) : t('expenseFormSelectCategory')}
                     </span>
                     <motion.span
                       animate={{ rotate: isCategoryDropdownOpen ? 180 : 0 }}
@@ -506,7 +524,7 @@ export default function EditExpensePage({
                               }}
                               className="w-full rounded-xl px-3 py-2 text-left text-xs sm:text-sm text-slate-400 transition hover:bg-slate-900 hover:text-slate-100"
                             >
-                              Select category
+                              {t('expenseFormSelectCategory')}
                             </button>
                           </li>
                           {categories.map((cat) => (
@@ -519,7 +537,7 @@ export default function EditExpensePage({
                                 }}
                                 className="w-full rounded-xl px-3 py-2 text-left text-xs sm:text-sm text-slate-200 transition hover:bg-[#534AB7]/10 hover:text-white"
                               >
-                                {cat.name ?? cat.category_name ?? ""}
+                                {getCategoryText(cat.name ?? cat.category_name ?? "")}
                               </button>
                             </li>
                           ))}
@@ -541,7 +559,7 @@ export default function EditExpensePage({
                             >
                               <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
                             </svg>
-                            Create New Category
+                            {t('expenseFormCreateCategory')}
                           </button>
                         </div>
                       </motion.div>
@@ -553,7 +571,7 @@ export default function EditExpensePage({
               {/* Date */}
               <div className="form-control">
                 <label className="label">
-                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">Date</span>
+                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">{t('expenseFormDate')}</span>
                 </label>
                 <input
                   type="date"
@@ -567,12 +585,12 @@ export default function EditExpensePage({
               {/* Status */}
               <div className="form-control">
                 <label className="label">
-                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">Status</span>
+                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">{t('expenseDetailStatus')}</span>
                 </label>
                 <input
                   type="text"
                   readOnly
-                  value={status}
+                  value={getStatusText(status)}
                   className="input input-bordered w-full rounded-2xl border border-slate-700 bg-slate-950/40 px-4 py-2.5 text-xs sm:text-sm text-slate-400 cursor-not-allowed capitalize"
                 />
               </div>
@@ -580,7 +598,7 @@ export default function EditExpensePage({
               {/* Amount (Read Only / Calculated) */}
               <div className="form-control">
                 <label className="label">
-                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">Amount (IDR)</span>
+                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">{t('expenseFormTotalAmountLabel') || 'Amount (IDR)'}</span>
                 </label>
                 <input
                   type="text"
@@ -593,12 +611,12 @@ export default function EditExpensePage({
               {/* Expense Details / Description */}
               <div className="form-control sm:col-span-2">
                 <label className="label">
-                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">Expense Details</span>
+                  <span className="label-text text-xs sm:text-sm font-semibold text-slate-200">{t('expenseFormDetails') || 'Expense Details'}</span>
                 </label>
                 <textarea
                   value={expenseDetails}
                   onChange={(e) => setExpenseDetails(e.target.value)}
-                  placeholder="Add description..."
+                  placeholder={locale === 'id' ? "Tambah deskripsi..." : "Add description..."}
                   rows={3}
                   className="textarea textarea-bordered w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20"
                 />
@@ -610,16 +628,16 @@ export default function EditExpensePage({
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
-                    Expense Items
+                    {t('expenseFormItems') || 'Expense Items'}
                   </h3>
-                  <p className="text-[10px] sm:text-xs text-slate-400">Manage itemized details below.</p>
+                  <p className="text-[10px] sm:text-xs text-slate-400">{t('expenseFormItemsDesc') || 'Manage itemized details below.'}</p>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddItem}
                   className="btn btn-xs sm:btn-sm btn-outline border-slate-700 hover:border-slate-500 text-slate-300 hover:bg-slate-800 hover:text-white px-2.5 sm:px-4 text-xs sm:text-sm"
                 >
-                  Add Item
+                  {t('expenseFormAddItem') || 'Add Item'}
                 </button>
               </div>
 
@@ -631,7 +649,7 @@ export default function EditExpensePage({
                       className="grid gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/40 p-4 sm:grid-cols-[2fr_1fr_1.2fr_auto] items-end"
                     >
                       <div className="space-y-1.5 text-left">
-                        <label className="text-[10px] sm:text-xs font-semibold text-slate-400">Item Name</label>
+                        <label className="text-[10px] sm:text-xs font-semibold text-slate-400">{t('expenseFormItemName') || 'Item Name'}</label>
                         <input
                           type="text"
                           required
@@ -639,13 +657,13 @@ export default function EditExpensePage({
                           onChange={(e) =>
                             handleUpdateItem(index, "item_name", e.target.value)
                           }
-                          placeholder="Item name"
+                          placeholder={t('expenseFormItemName') || 'Item name'}
                           className="input input-sm w-full bg-slate-950 border-slate-700 text-xs text-slate-100 focus:border-[#534AB7]"
                         />
                       </div>
 
                       <div className="space-y-1.5 text-left">
-                        <label className="text-[10px] sm:text-xs font-semibold text-slate-400">Qty</label>
+                        <label className="text-[10px] sm:text-xs font-semibold text-slate-400">{t('expenseFormQuantity') || 'Qty'}</label>
                         <input
                           type="number"
                           min="1"
@@ -663,7 +681,7 @@ export default function EditExpensePage({
                       </div>
 
                       <div className="space-y-1.5 text-left">
-                        <label className="text-[10px] sm:text-xs font-semibold text-slate-400">Total Price</label>
+                        <label className="text-[10px] sm:text-xs font-semibold text-slate-400">{t('expenseFormTotalPrice') || 'Total Price'}</label>
                         <input
                           type="number"
                           min="0"
@@ -684,7 +702,7 @@ export default function EditExpensePage({
                         type="button"
                         onClick={() => handleRemoveItem(index)}
                         className="btn btn-square btn-sm btn-ghost text-red-400 hover:text-red-300 hover:bg-red-950/20"
-                        aria-label="Remove item"
+                        aria-label={t('expenseFormRemoveItem') || 'Remove item'}
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -706,7 +724,7 @@ export default function EditExpensePage({
                 </div>
               ) : (
                 <div className="text-center py-6 text-xs text-slate-500 border border-dashed border-slate-800 rounded-2xl">
-                  No items listed yet. Click "Add Item" to begin break-down.
+                  {locale === 'id' ? "Belum ada item terdaftar. Klik 'Tambah Item' untuk memulai rincian." : "No items listed yet. Click 'Add Item' to begin break-down."}
                 </div>
               )}
             </div>
@@ -717,7 +735,7 @@ export default function EditExpensePage({
                 href={`/expenses/${expense_id}`}
                 className="btn rounded-full border border-slate-700 bg-transparent text-slate-300 hover:bg-slate-900 px-6 text-xs sm:text-sm"
               >
-                Cancel
+                {t('expenseFormCancel') || 'Cancel'}
               </Link>
               <button
                 type="submit"
@@ -727,7 +745,7 @@ export default function EditExpensePage({
                 {isSubmitting ? (
                   <span className="loading loading-spinner loading-sm" />
                 ) : (
-                  "Save Changes"
+                  t('expenseEditSave')
                 )}
               </button>
             </div>
@@ -749,8 +767,8 @@ export default function EditExpensePage({
               {/* Modal Header */}
               <div className="mb-4 sm:mb-6 flex items-center justify-between border-b border-slate-800/80 pb-3 sm:pb-4">
                 <div>
-                  <h3 className="text-base sm:text-xl font-bold text-white">Create New Category</h3>
-                  <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1">Add a new expense category to the list.</p>
+                  <h3 className="text-base sm:text-xl font-bold text-white">{t('expenseFormCreateCategory')}</h3>
+                  <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1">{t('expenseFormCreateCategoryDesc')}</p>
                 </div>
                 <button
                   type="button"
@@ -775,7 +793,7 @@ export default function EditExpensePage({
               <form onSubmit={handleCreateCategorySubmit} className="space-y-3 sm:space-y-4">
                 <div className="space-y-1.5 sm:space-y-2 text-left">
                   <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400" htmlFor="new_category_name">
-                    Category Name
+                    {t('expenseFormCategoryName')}
                   </label>
                   <input
                     id="new_category_name"
@@ -783,20 +801,20 @@ export default function EditExpensePage({
                     required
                     value={newCategoryName}
                     onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="e.g. Food & Beverage"
+                    placeholder={t('expenseFormCategoryPlaceholder')}
                     className="w-full rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950 px-3 py-1.5 sm:px-4 sm:py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20 outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5 sm:space-y-2 text-left">
                   <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400" htmlFor="new_category_desc">
-                    Description
+                    {locale === 'id' ? 'Deskripsi' : 'Description'}
                   </label>
                   <textarea
                     id="new_category_desc"
                     value={newCategoryDesc}
                     onChange={(e) => setNewCategoryDesc(e.target.value)}
-                    placeholder="Describe what expenses belong to this category..."
+                    placeholder={t('expenseFormCategoryDescPlaceholder')}
                     className="w-full h-20 sm:h-24 rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950 px-3 py-1.5 sm:px-4 sm:py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20 outline-none resize-none"
                   />
                 </div>
@@ -810,14 +828,14 @@ export default function EditExpensePage({
                     }}
                     className="rounded-full border border-slate-700 px-4 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-slate-300 hover:bg-slate-800"
                   >
-                    Cancel
+                    {t('expenseFormCancel') || 'Cancel'}
                   </button>
                   <button
                     type="submit"
                     disabled={categorySubmitLoading}
                     className="rounded-full px-5 sm:px-6 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md hover:opacity-90 transition disabled:opacity-50"
                   >
-                    {categorySubmitLoading ? "Creating..." : "Create Category"}
+                    {categorySubmitLoading ? (locale === 'id' ? "Membuat..." : "Creating...") : t('expenseFormCreateCategory')}
                   </button>
                 </div>
               </form>

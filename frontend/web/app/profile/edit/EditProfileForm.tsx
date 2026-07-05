@@ -3,6 +3,7 @@
 import { useActionState, startTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useLanguage } from "@/components/providers/LanguageProvider"
 import { motion } from "framer-motion"
 import { SubmitUpdateProfileForm } from "./actions/actions"
 
@@ -14,12 +15,26 @@ interface ProfileData {
   phone_number?: string
 }
 
+function getLocalizedError(errorMsg: string, t: any): string {
+  if (!errorMsg) return ""
+  if (errorMsg.includes("Username cannot be empty")) return t("errorUsernameEmpty")
+  if (errorMsg.includes("First Name cannot be empty")) return t("errorFirstNameEmpty")
+  if (errorMsg.includes("Last Name cannot be empty")) return t("errorLastNameEmpty")
+  if (errorMsg.includes("Email cannot be empty")) return t("errorEmailEmpty")
+  if (errorMsg.includes("Please enter a valid email address")) return t("errorEmailInvalid")
+  if (errorMsg.includes("Password must be at least 8 characters long")) return t("errorPasswordMinLength")
+  if (errorMsg.includes("Failed to update profile information")) return t("errorProfileUpdateFailed")
+  if (errorMsg.includes("An error occurred while updating your profile")) return t("errorProfileUpdateError")
+  return errorMsg
+}
+
 interface EditProfileFormProps {
   initialProfile: ProfileData
 }
 
 export default function EditProfileForm({ initialProfile }: EditProfileFormProps) {
   const router = useRouter()
+  const { locale, t } = useLanguage()
   const [state, formAction, isPending] = useActionState(SubmitUpdateProfileForm, null)
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -55,9 +70,9 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
 
       <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8 backdrop-blur-xl shadow-2xl">
         <div className="mb-6 border-b border-slate-800 pb-5">
-          <h1 className="text-2xl font-black text-white">Edit Profile</h1>
+          <h1 className="text-2xl font-black text-white">{t('profileEditTitle')}</h1>
           <p className="text-xs text-slate-400 mt-1">
-            Update your account details below.
+            {t('profileEditSubtitle')}
           </p>
         </div>
 
@@ -82,7 +97,7 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
                 d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
               />
             </svg>
-            <span>{state.error}</span>
+            <span>{getLocalizedError(state.error, t)}</span>
           </motion.div>
         )}
 
@@ -90,14 +105,14 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
           {/* Username */}
           <div className="form-control col-span-2 sm:col-span-1">
             <label className="label pb-2" htmlFor="username">
-              <span className="label-text font-semibold text-slate-200">Username</span>
+              <span className="label-text font-semibold text-slate-200">{t('profileEditUsername')}</span>
             </label>
             <input
               id="username"
               type="text"
               name="username"
               defaultValue={initialProfile.username}
-              placeholder="Enter username"
+              placeholder={t('profileEditUsernamePlaceholder')}
               className="input input-bordered w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
             />
           </div>
@@ -105,7 +120,7 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
           {/* Password */}
           <div className="form-control col-span-2 sm:col-span-1">
             <label className="label pb-2" htmlFor="password">
-              <span className="label-text font-semibold text-slate-200">Password</span>
+              <span className="label-text font-semibold text-slate-200">{t('profileEditPassword')}</span>
             </label>
             <input
               id="password"
@@ -114,20 +129,20 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
               placeholder="••••••••"
               className="input input-bordered w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
             />
-            <p className="text-xxs text-slate-500 mt-1.5 ml-1">Leave empty to keep current password</p>
+            <p className="text-xxs text-slate-500 mt-1.5 ml-1">{t('profileEditPasswordHelp')}</p>
           </div>
 
           {/* First Name */}
           <div className="form-control col-span-2 sm:col-span-1">
             <label className="label pb-2" htmlFor="first_name">
-              <span className="label-text font-semibold text-slate-200">First Name</span>
+              <span className="label-text font-semibold text-slate-200">{t('profileEditFirstName')}</span>
             </label>
             <input
               id="first_name"
               type="text"
               name="first_name"
               defaultValue={initialProfile.first_name}
-              placeholder="Enter first name"
+              placeholder={t('profileEditFirstNamePlaceholder')}
               className="input input-bordered w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
             />
           </div>
@@ -135,14 +150,14 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
           {/* Last Name */}
           <div className="form-control col-span-2 sm:col-span-1">
             <label className="label pb-2" htmlFor="last_name">
-              <span className="label-text font-semibold text-slate-200">Last Name</span>
+              <span className="label-text font-semibold text-slate-200">{t('profileEditLastName')}</span>
             </label>
             <input
               id="last_name"
               type="text"
               name="last_name"
               defaultValue={initialProfile.last_name}
-              placeholder="Enter last name"
+              placeholder={t('profileEditLastNamePlaceholder')}
               className="input input-bordered w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
             />
           </div>
@@ -150,14 +165,14 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
           {/* Email */}
           <div className="form-control col-span-2">
             <label className="label pb-2" htmlFor="email">
-              <span className="label-text font-semibold text-slate-200">Email</span>
+              <span className="label-text font-semibold text-slate-200">{t('profileEmail')}</span>
             </label>
             <input
               id="email"
               type="email"
               name="email"
               defaultValue={initialProfile.email}
-              placeholder="Enter email address"
+              placeholder={t('profileEditEmailPlaceholder')}
               className="input input-bordered w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
             />
           </div>
@@ -165,14 +180,14 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
           {/* Phone Number */}
           <div className="form-control col-span-2">
             <label className="label pb-2" htmlFor="phone_number">
-              <span className="label-text font-semibold text-slate-200">Phone Number</span>
+              <span className="label-text font-semibold text-slate-200">{t('profileEditPhone')}</span>
             </label>
             <input
               id="phone_number"
               type="text"
               name="phone_number"
               defaultValue={initialProfile.phone_number}
-              placeholder="Enter phone number"
+              placeholder={t('profileEditPhonePlaceholder')}
               className="input input-bordered w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
             />
           </div>
@@ -204,10 +219,10 @@ export default function EditProfileForm({ initialProfile }: EditProfileFormProps
                     d="M4 12a8 8 0 018-8v8H4z"
                   />
                 </svg>
-                Saving changes…
+                {t('profileEditSaving')}
               </>
             ) : (
-              "Save Changes"
+              `${t('profileEditSave')} ${locale === 'id' ? 'Perubahan' : 'Changes'}`
             )}
           </button>
         </form>

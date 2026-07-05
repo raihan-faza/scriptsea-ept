@@ -2,6 +2,12 @@
 .vscode/**
 venv
 .env.bak
-tests/
+/tests/integration_test/
+/tests/stress_test/
+/tests/system_test/
+/tests/user_acceptance_test/
 .env.bak
 docker-compose.yml.bak
+.env.bak.bak
+docker-compose.yml.bak.bak
+stress_test_analysis.txt

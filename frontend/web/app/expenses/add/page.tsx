@@ -14,6 +14,7 @@ import { createLlmJobRepository } from "@/lib/db/repositories/llm-job.repository
 import { createWalletMemberRepository } from "@/lib/db/repositories/wallet-member.repository";
 import { useUserId } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "@/components/providers/LanguageProvider";
 
 interface Wallet {
   id: string;
@@ -76,6 +77,20 @@ const fallbackCategories = [
 export default function AddExpense() {
   const router = useRouter();
   const userId = useUserId();
+  const { locale, t } = useLanguage();
+
+  const getCategoryText = (catName: string) => {
+    const name = catName.toLowerCase()
+    if (name.includes('food')) return t('categoryFood') || 'Food & Groceries'
+    if (name.includes('transport')) return t('categoryTransportation') || 'Transportation'
+    if (name.includes('utilit')) return t('categoryUtilities') || 'Utilities'
+    if (name.includes('entertain')) return t('categoryEntertainment') || 'Entertainment'
+    if (name.includes('health')) return t('categoryHealth') || 'Health'
+    if (name.includes('shop')) return t('categoryShopping') || 'Shopping'
+    if (name.includes('other')) return t('categoryOther') || 'Other'
+    return catName
+  }
+
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedWallet, setSelectedWallet] = useState<string>("");
@@ -114,7 +129,7 @@ export default function AddExpense() {
   const handleCreateCategorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCategoryName.trim()) {
-      setCategoryError("Category name is required.");
+      setCategoryError(locale === 'id' ? 'Nama kategori wajib diisi.' : "Category name is required.");
       return;
     }
     setCategorySubmitLoading(true);
@@ -149,10 +164,10 @@ export default function AddExpense() {
   };
 
   const selectedWalletName = useMemo(() => {
-    if (loading) return "Loading wallets...";
+    if (loading) return t('walletDetailsLoading') || "Loading wallets...";
     const wallet = wallets.find((w) => w.id === selectedWallet);
-    return wallet ? wallet.name : "Select a wallet";
-  }, [selectedWallet, wallets, loading]);
+    return wallet ? wallet.name : (t('expensesNoWallets') || "Select a wallet");
+  }, [selectedWallet, wallets, loading, t]);
 
   useEffect(() => {
     if (!isDropdownOpen) return;
@@ -317,7 +332,7 @@ export default function AddExpense() {
         const remaining = wallet.total_balance - totalSpent;
         if (newAmount > remaining) {
           const formatted = new Intl.NumberFormat('id-ID', { style: 'currency', currency: wallet.currency || 'IDR', maximumFractionDigits: 0 }).format(remaining);
-          return `Expense exceeds wallet budget. You have ${formatted} remaining.`;
+          return locale === 'id' ? `Pengeluaran melebihi anggaran dompet. Sisa anggaran Anda adalah ${formatted}.` : `Expense exceeds wallet budget. You have ${formatted} remaining.`;
         }
       } else {
         const member = await walletMemberRepo.findByWalletAndUser(walletId, userId);
@@ -327,7 +342,7 @@ export default function AddExpense() {
           const remaining = member.allocation_limit - totalUserSpent;
           if (newAmount > remaining) {
             const formatted = new Intl.NumberFormat('id-ID', { style: 'currency', currency: wallet.currency || 'IDR', maximumFractionDigits: 0 }).format(remaining);
-            return `Expense exceeds your allocation limit. You have ${formatted} remaining.`;
+            return locale === 'id' ? `Pengeluaran melebihi batas alokasi Anda. Sisa alokasi Anda adalah ${formatted}.` : `Expense exceeds your allocation limit. You have ${formatted} remaining.`;
           }
         }
       }
@@ -340,7 +355,7 @@ export default function AddExpense() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!selectedWallet) {
-      setSubmitError("Please select a wallet.");
+      setSubmitError(t('expenseFormErrorSelectWallet'));
       return;
     }
 
@@ -348,7 +363,7 @@ export default function AddExpense() {
       (item) => item.item_name.trim() === "" || Number(item.item_quantity) < 0 || Number(item.total_price) < 0
     );
     if (invalidItems) {
-      setSubmitError("Please correct the invalid items in your expense list.");
+      setSubmitError(t('expenseFormErrorInvalidItems'));
       return;
     }
 
@@ -357,7 +372,7 @@ export default function AddExpense() {
 
     const formData = new FormData(e.currentTarget);
     const dateVal = (formData.get("date") as string) || new Date().toISOString().split("T")[0];
-    const expenseName = (formData.get("expense_name") as string)?.trim() || "Uncategorized Expense";
+    const expenseName = (formData.get("expense_name") as string)?.trim() || (locale === 'id' ? "Pengeluaran Tanpa Kategori" : "Uncategorized Expense");
     const expenseDetails = (formData.get("expense_details") as string)?.trim();
 
     const items = expenseItems.map((item) => ({
@@ -471,7 +486,7 @@ export default function AddExpense() {
 
       router.push("/expenses");
     } catch (err: any) {
-      setSubmitError(err.message || "Failed to create expense.");
+      setSubmitError(err.message || t('expenseFormToastFailed'));
     } finally {
       setIsSubmitPending(false);
     }
@@ -480,11 +495,11 @@ export default function AddExpense() {
   const handleNaturalSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!selectedWallet) {
-      setSubmitError("Please select a wallet.");
+      setSubmitError(t('expenseFormErrorSelectWallet'));
       return;
     }
     if (!naturalInput.trim()) {
-      setSubmitError("Please enter some details about your expense.");
+      setSubmitError(t('expenseFormErrorEnterDetails'));
       return;
     }
 
@@ -569,7 +584,7 @@ export default function AddExpense() {
           console.error("Failed to queue LLM job offline:", rxdbErr);
         }
       }
-      setSubmitError(err.message || "Failed to parse natural language expense.");
+      setSubmitError(err.message || (locale === 'id' ? "Gagal memproses pengeluaran bahasa alami." : "Failed to parse natural language expense."));
     } finally {
       setIsExtractPending(false);
     }
@@ -584,7 +599,7 @@ export default function AddExpense() {
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4 sm:h-5 sm:w-5 shrink-0">
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
           </svg>
-          <span>You&apos;ve hit your limit for today. Try again tomorrow.</span>
+          <span>{t('expenseFormLimitExceeded')}</span>
         </div>
       )}
       <Navbar />
@@ -612,9 +627,9 @@ export default function AddExpense() {
 
         <div className="w-[94%] sm:w-full mx-auto rounded-2xl sm:rounded-3xl border border-slate-800 bg-slate-900/60 p-4 sm:p-8 backdrop-blur-xl shadow-2xl">
           <div className="mb-4 sm:mb-6 border-b border-slate-800 pb-3 sm:pb-5">
-            <h1 className="text-lg sm:text-2xl font-black text-white">Add New Expense</h1>
+            <h1 className="text-lg sm:text-2xl font-black text-white">{t('expenseAddTitle')}</h1>
             <p className="text-[11px] sm:text-xs text-slate-400 mt-1">
-              Fill in the details below to create a new expense log.
+              {t('expenseAddSubtitle')}
             </p>
           </div>
 
@@ -641,7 +656,7 @@ export default function AddExpense() {
           {/* Wallet Selector (Common for both modes) */}
           <div className="mb-6">
             <label className="label pb-1.5 sm:pb-2" htmlFor="wallet_select">
-              <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Wallet</span>
+              <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">{t('expenseFormWallet')}</span>
             </label>
             <div className="relative w-full" ref={dropdownRef}>
               <button
@@ -689,7 +704,7 @@ export default function AddExpense() {
                         }}
                         className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-400 transition hover:bg-slate-900 hover:text-slate-100"
                       >
-                        Select a wallet
+                        {t('expensesNoWallets') || "Select a wallet"}
                       </button>
                     </li>
                     {wallets.map((wallet) => (
@@ -711,8 +726,6 @@ export default function AddExpense() {
               </AnimatePresence>
             </div>
           </div>
-
-          {/* Mode Switch Tabs */}
           <div className="mb-6 flex rounded-2xl bg-slate-950 p-1 ring-1 ring-slate-800">
             <button
               type="button"
@@ -722,7 +735,7 @@ export default function AddExpense() {
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="w-4 h-4">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
               </svg>
-              Manual Form
+              {t('expenseFormManualTab')}
             </button>
             <button
               type="button"
@@ -732,7 +745,7 @@ export default function AddExpense() {
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="w-4 h-4">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 21l8.904-4.473L21 9l-3.382-3.382-7.805 10.286ZM9.813 15.904 13.25 12.5m-3.437 3.404L5 19l4.5-4.5M13.25 12.5l3.5-3.5" />
               </svg>
-              AI Natural Input
+              {t('expenseFormNaturalTab')}
             </button>
           </div>
 
@@ -743,11 +756,11 @@ export default function AddExpense() {
               <div className="col-span-2 rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-950/40 p-3 sm:p-5 shadow-sm">
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-xs sm:text-sm font-semibold text-slate-200">Expense items</p>
-                    <p className="text-xs sm:text-sm text-slate-400">Add item details for each expense line.</p>
+                    <p className="text-xs sm:text-sm font-semibold text-slate-200">{t('expenseFormItems')}</p>
+                    <p className="text-xs sm:text-sm text-slate-400">{t('expenseFormItemsDesc')}</p>
                   </div>
                   <button type="button" onClick={addItem} className="btn btn-xs sm:btn-sm btn-outline border-slate-700 hover:border-slate-500 text-slate-300 hover:bg-slate-800 hover:text-white">
-                    Add item
+                    {t('expenseFormAddItem')}
                   </button>
                 </div>
 
@@ -765,22 +778,22 @@ export default function AddExpense() {
                         className="grid gap-2.5 rounded-xl border border-slate-800/80 bg-slate-900/40 p-3 shadow-sm sm:grid-cols-[1.5fr_0.9fr_0.9fr_auto] items-start"
                       >
                         <div className="space-y-1.5 sm:space-y-2 text-left">
-                          <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 pb-1.5 sm:pb-2" htmlFor={`item_name_${index}`}>Item name</label>
+                          <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 pb-1.5 sm:pb-2" htmlFor={`item_name_${index}`}>{t('expenseFormItemName')}</label>
                           <input
                             id={`item_name_${index}`}
                             type="text"
                             value={item.item_name}
                             onChange={(event) => updateItem(index, "item_name", event.target.value)}
-                            placeholder="Item name"
+                            placeholder={t('expenseFormItemName')}
                             className={`input input-sm sm:input-md w-full bg-slate-950 border-slate-700 text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20 ${nameInvalid ? "input-error" : ""}`}
                           />
                           {nameInvalid ? (
-                            <p className="text-xs text-error">Item name is required.</p>
+                            <p className="text-xs text-error">{t('expenseFormItemNameRequired')}</p>
                           ) : null}
                         </div>
 
                         <div className="space-y-1.5 sm:space-y-2 text-left">
-                          <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 pb-1.5 sm:pb-2" htmlFor={`quantity_${index}`}>Quantity</label>
+                          <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 pb-1.5 sm:pb-2" htmlFor={`quantity_${index}`}>{t('expenseFormQuantity')}</label>
                           <input
                             id={`quantity_${index}`}
                             type="number"
@@ -791,12 +804,12 @@ export default function AddExpense() {
                             className={`input input-sm sm:input-md w-full bg-slate-950 border-slate-700 text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20 ${quantityInvalid ? "input-error" : ""}`}
                           />
                           {quantityInvalid ? (
-                            <p className="text-xs text-error">Quantity cannot be negative.</p>
+                            <p className="text-xs text-error">{t('expenseFormQuantityNegative')}</p>
                           ) : null}
                         </div>
 
                         <div className="space-y-1.5 sm:space-y-2 text-left">
-                          <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 pb-1.5 sm:pb-2" htmlFor={`total_price_${index}`}>Total price</label>
+                          <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400 pb-1.5 sm:pb-2" htmlFor={`total_price_${index}`}>{t('expenseFormTotalPrice')}</label>
                           <input
                             id={`total_price_${index}`}
                             type="number"
@@ -807,12 +820,12 @@ export default function AddExpense() {
                             className={`input input-sm sm:input-md w-full bg-slate-950 border-slate-700 text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20 ${priceInvalid ? "input-error" : ""}`}
                           />
                           {priceInvalid ? (
-                            <p className="text-xs text-error">Total price cannot be negative.</p>
+                            <p className="text-xs text-error">{t('expenseFormPriceNegative')}</p>
                           ) : null}
                         </div>
 
                         <div className="space-y-1.5 sm:space-y-2 flex flex-col items-center">
-                          <span className="block text-sm font-semibold opacity-0 select-none pb-2">Delete</span>
+                          <span className="block text-sm font-semibold opacity-0 select-none pb-2">{t('dashboardDelete') || "Delete"}</span>
                           <button
                             type="button"
                             onClick={() => removeItem(index)}
@@ -837,7 +850,7 @@ export default function AddExpense() {
                 </div>
 
                 <div className="mt-4 flex flex-col rounded-xl sm:rounded-2xl border border-slate-800 bg-slate-950/40 p-3 sm:p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="text-xs sm:text-sm text-slate-400">Total expense amount</div>
+                  <div className="text-xs sm:text-sm text-slate-400">{t('expenseFormTotalAmountLabel')}</div>
                   <div className="text-base sm:text-xl font-semibold text-slate-100">{new Intl.NumberFormat("en-US").format(totalAmount)}</div>
                 </div>
 
@@ -846,7 +859,7 @@ export default function AddExpense() {
 
               <div className="form-control">
                 <label className="label pb-1.5 sm:pb-2" htmlFor="category_select">
-                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Category</span>
+                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">{t('expenseFormCategory')}</span>
                 </label>
                 <div className="relative w-full" ref={categoryDropdownRef}>
                   <input type="hidden" name="category" value={selectedCategory} />
@@ -857,7 +870,7 @@ export default function AddExpense() {
                     className="w-full flex items-center justify-between rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950 px-3 py-1.5 sm:px-4 sm:py-2.5 text-left text-xs sm:text-sm text-slate-100 shadow-sm transition duration-200 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20"
                   >
                     <span className="truncate">
-                      {selectedCategory || "Select category"}
+                      {selectedCategory ? getCategoryText(selectedCategory) : t('expenseFormSelectCategory')}
                     </span>
                     <motion.span
                       animate={{ rotate: isCategoryDropdownOpen ? 180 : 0 }}
@@ -897,7 +910,7 @@ export default function AddExpense() {
                               }}
                               className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-400 transition hover:bg-slate-900 hover:text-slate-100"
                             >
-                              Select category
+                              {t('expenseFormSelectCategory')}
                             </button>
                           </li>
                           {categories.map((cat) => (
@@ -911,7 +924,7 @@ export default function AddExpense() {
                                 className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-200 transition hover:bg-[#534AB7]/10 hover:text-white"
                                 value={cat.id}
                               >
-                                {cat.name}
+                                {getCategoryText(cat.name)}
                               </button>
                             </li>
                           ))}
@@ -933,7 +946,7 @@ export default function AddExpense() {
                             >
                               <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
                             </svg>
-                            Create New Category
+                            {t('expenseFormCreateCategory')}
                           </button>
                         </div>
                       </motion.div>
@@ -944,13 +957,13 @@ export default function AddExpense() {
 
               <div className="form-control col-span-2">
                 <label className="label pb-1.5 sm:pb-2" htmlFor="expense_name">
-                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Expense Name</span>
+                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">{t('expenseFormName')}</span>
                 </label>
                 <input
                   id="expense_name"
                   type="text"
                   name="expense_name"
-                  placeholder="Enter expense name"
+                  placeholder={t('expenseFormNamePlaceholder')}
                   className="input input-sm sm:input-md input-bordered w-full rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950 px-3 py-1.5 sm:px-4 sm:py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20"
                 />
               </div>
@@ -958,21 +971,21 @@ export default function AddExpense() {
               <div className="form-control col-span-2">
                 <label className="label pb-1.5 sm:pb-2" htmlFor="expense_details">
                   <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Expense Details
+                    {t('expenseFormDetails')}
                   </span>
                 </label>
                 <input
                   id="expense_details"
                   type="text"
                   name="expense_details"
-                  placeholder="Add details"
+                  placeholder={t('expenseFormDetailsPlaceholder')}
                   className="input input-sm sm:input-md input-bordered w-full rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950 px-3 py-1.5 sm:px-4 sm:py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20"
                 />
               </div>
 
               <div className="form-control">
                 <label className="label pb-1.5 sm:pb-2" htmlFor="amount">
-                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Amount</span>
+                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">{t('expenseFormAmount')}</span>
                 </label>
                 <input
                   id="amount"
@@ -982,12 +995,12 @@ export default function AddExpense() {
                   value={totalAmount}
                   className="input input-sm sm:input-md input-bordered w-full rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950/50 px-3 py-1.5 sm:px-4 sm:py-2.5 text-xs sm:text-sm text-slate-400 placeholder-slate-500 cursor-not-allowed"
                 />
-                <p className="text-xs text-slate-500 mt-1">Automatically calculated from item totals.</p>
+                <p className="text-xs text-slate-500 mt-1">{t('expenseFormAutoCalc')}</p>
               </div>
 
               <div className="form-control">
                 <label className="label pb-1.5 sm:pb-2" htmlFor="date">
-                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Date</span>
+                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">{t('expenseFormDate')}</span>
                 </label>
                 <input
                   id="date"
@@ -1023,10 +1036,10 @@ export default function AddExpense() {
                         d="M4 12a8 8 0 018-8v8H4z"
                       />
                     </svg>
-                    Submitting…
+                    {t('expenseFormSubmitting')}
                   </>
                 ) : (
-                  "Submit Expense"
+                  t('expenseFormSubmit')
                 )}
               </button>
             </form>
@@ -1036,18 +1049,18 @@ export default function AddExpense() {
 
               <div className="form-control text-left">
                 <label className="label pb-1.5 sm:pb-2" htmlFor="natural_input">
-                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Describe your expense</span>
+                  <span className="label-text text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">{t('expenseFormDescribe')}</span>
                 </label>
                 <textarea
                   id="natural_input"
                   rows={4}
                   value={naturalInput}
                   onChange={(e) => setNaturalInput(e.target.value)}
-                  placeholder="e.g. Spent Rp 50.000 on pizza and Rp 15.000 for drinks today"
+                  placeholder={t('expenseFormDescribePlaceholder')}
                   className="textarea textarea-bordered w-full rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950 px-3 py-2 sm:px-4 sm:py-3 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20 resize-none outline-none"
                 />
                 <p className="text-[10px] sm:text-xs text-slate-400 mt-1.5 sm:mt-2">
-                  Type details naturally including amounts, categories, or items. Our AI will extract and record it automatically.
+                  {t('expenseFormDescribeDesc')}
                 </p>
               </div>
 
@@ -1077,14 +1090,14 @@ export default function AddExpense() {
                         d="M4 12a8 8 0 018-8v8H4z"
                       />
                     </svg>
-                    Processing with AI…
+                    {t('expenseFormProcessing')}
                   </>
                 ) : (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="w-4 h-4">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 21l8.904-4.473L21 9l-3.382-3.382-7.805 10.286ZM9.813 15.904 13.25 12.5m-3.437 3.404L5 19l4.5-4.5M13.25 12.5l3.5-3.5" />
                     </svg>
-                    Extract Expense
+                    {t('expenseFormExtract')}
                   </>
                 )}
               </button>
@@ -1107,8 +1120,8 @@ export default function AddExpense() {
               {/* Modal Header */}
               <div className="mb-4 sm:mb-6 flex items-center justify-between border-b border-slate-800/80 pb-3 sm:pb-4">
                 <div>
-                  <h3 className="text-base sm:text-xl font-bold text-white">Create New Category</h3>
-                  <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1">Add a new expense category to the list.</p>
+                  <h3 className="text-base sm:text-xl font-bold text-white">{t('expenseFormCreateCategory')}</h3>
+                  <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 sm:mt-1">{t('expenseFormCreateCategoryDesc')}</p>
                 </div>
                 <button
                   type="button"
@@ -1133,7 +1146,7 @@ export default function AddExpense() {
               <form onSubmit={handleCreateCategorySubmit} className="space-y-3 sm:space-y-4">
                 <div className="space-y-1.5 sm:space-y-2 text-left">
                   <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400" htmlFor="new_category_name">
-                    Category Name
+                    {t('expenseFormCategoryName')}
                   </label>
                   <input
                     id="new_category_name"
@@ -1141,20 +1154,20 @@ export default function AddExpense() {
                     required
                     value={newCategoryName}
                     onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="e.g. Food & Beverage"
+                    placeholder={t('expenseFormCategoryPlaceholder')}
                     className="w-full rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950 px-3 py-1.5 sm:px-4 sm:py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20 outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5 sm:space-y-2 text-left">
                   <label className="block text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400" htmlFor="new_category_desc">
-                    Description
+                    {t('dashboardDescription')}
                   </label>
                   <textarea
                     id="new_category_desc"
                     value={newCategoryDesc}
                     onChange={(e) => setNewCategoryDesc(e.target.value)}
-                    placeholder="Describe what expenses belong to this category..."
+                    placeholder={t('expenseFormCategoryDescPlaceholder')}
                     className="w-full h-20 sm:h-24 rounded-xl sm:rounded-2xl border border-slate-700 bg-slate-950 px-3 py-1.5 sm:px-4 sm:py-2.5 text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:border-[#534AB7] focus:ring-2 focus:ring-[#534AB7]/20 outline-none resize-none"
                   />
                 </div>
@@ -1168,14 +1181,14 @@ export default function AddExpense() {
                     }}
                     className="rounded-full border border-slate-700 px-4 sm:px-5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-slate-300 hover:bg-slate-800"
                   >
-                    Cancel
+                    {t('expenseFormCancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={categorySubmitLoading}
                     className="rounded-full px-5 sm:px-6 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md hover:opacity-90 transition disabled:opacity-50"
                   >
-                    {categorySubmitLoading ? "Creating..." : "Create Category"}
+                    {categorySubmitLoading ? (locale === 'id' ? "Membuat..." : "Creating...") : (t('expenseFormCreateCategory'))}
                   </button>
                 </div>
               </form>

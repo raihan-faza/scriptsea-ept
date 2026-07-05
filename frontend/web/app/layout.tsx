@@ -4,6 +4,8 @@ import "./globals.css";
 import FABController from "@/components/ui/FABController"
 import SyncProvider from "@/components/providers/sync-provider"
 import ServiceWorkerRegister from "@/components/providers/sw-register"
+import { ToastProvider } from "@/components/providers/toast-provider"
+import { LanguageProvider } from "@/components/providers/LanguageProvider"
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,8 +34,12 @@ export default function RootLayout({
       >
         <ServiceWorkerRegister />
         <SyncProvider />
-        {children}
-        <FABController />
+        <LanguageProvider>
+          <ToastProvider>
+            {children}
+          </ToastProvider>
+          <FABController />
+        </LanguageProvider>
       </body>
     </html>
   );

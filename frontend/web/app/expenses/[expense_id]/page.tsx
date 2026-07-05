@@ -4,6 +4,8 @@ import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
+import { useLanguage } from "@/components/providers/LanguageProvider";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
 import { useUserId } from "@/lib/auth-client";
 import { useDatabase } from "@/lib/db/hooks";
 import { createExpenseRepository } from "@/lib/db/repositories/expense.repository";
@@ -47,6 +49,33 @@ export default function ExpenseDetailPage({
   const db = useDatabase();
   const router = useRouter();
   const userId = useUserId();
+  const { locale, t } = useLanguage();
+
+  const getCategoryText = (catName: string) => {
+    const name = catName.toLowerCase()
+    if (name.includes('food')) return t('categoryFood') || 'Food & Groceries'
+    if (name.includes('transport')) return t('categoryTransportation') || 'Transportation'
+    if (name.includes('utilit')) return t('categoryUtilities') || 'Utilities'
+    if (name.includes('entertain')) return t('categoryEntertainment') || 'Entertainment'
+    if (name.includes('health')) return t('categoryHealth') || 'Health'
+    if (name.includes('shop')) return t('categoryShopping') || 'Shopping'
+    if (name.includes('other')) return t('categoryOther') || 'Other'
+    return catName
+  };
+
+  const getStatusText = (status: string) => {
+    const lower = status.toLowerCase()
+    if (['completed', 'paid', 'success'].includes(lower)) {
+      if (lower === 'completed') return t('expensesStatusCompleted')
+      if (lower === 'paid') return t('expensesStatusPaid')
+      return t('expensesStatusSuccess')
+    }
+    if (lower === 'pending') return t('expensesStatusPending')
+    if (lower === 'processing') return t('expensesStatusProcessing')
+    if (lower === 'failed') return t('expensesStatusFailed')
+    return status
+  };
+
   const [expense, setExpense] = useState<ExpenseDetails | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -184,7 +213,7 @@ export default function ExpenseDetailPage({
 
   const handleDelete = async () => {
     if (!expense) return;
-    const confirmed = window.confirm("Are you sure you want to delete this expense?");
+    const confirmed = window.confirm(t('expenseDetailDeleteConfirm'));
     if (!confirmed) return;
 
     setIsDeleting(true);
@@ -214,7 +243,7 @@ export default function ExpenseDetailPage({
       router.push("/expenses");
     } catch (err: any) {
       console.error("Failed to delete expense:", err);
-      alert(err.message || "Failed to delete expense.");
+      alert(err.message || t('expenseDetailDeleteFailed'));
       setIsDeleting(false);
     }
   };
@@ -229,18 +258,7 @@ export default function ExpenseDetailPage({
   };
 
   if (isLoading) {
-    return (
-      <main className="min-h-screen bg-slate-950 text-slate-100">
-        <Navbar />
-        <div className="mx-auto max-w-5xl px-4 py-20 text-center">
-          <div className="relative mx-auto h-12 w-12 mb-4">
-            <div className="absolute inset-0 rounded-full border-4 border-slate-800"></div>
-            <div className="absolute inset-0 rounded-full border-4 border-t-cyan-400 animate-spin"></div>
-          </div>
-          <p className="text-sm text-slate-400">Loading expense details...</p>
-        </div>
-      </main>
-    );
+    return <LoadingSpinner message={t('expenseDetailLoading')} />;
   }
 
   if (error || !expense) {
@@ -248,9 +266,9 @@ export default function ExpenseDetailPage({
       <main className="min-h-screen bg-slate-950 text-slate-100">
         <Navbar />
         <div className="mx-auto max-w-5xl px-4 py-20 text-center">
-          <h2 className="text-xl font-semibold text-slate-300">{error || "Expense not found"}</h2>
+          <h2 className="text-xl font-semibold text-slate-300">{error || t('expenseDetailErrorLoad')}</h2>
           <Link href="/expenses" className="mt-4 inline-block text-sm text-[#8B85D4] hover:underline">
-            Back to Expenses
+            {t('expenseDetailBack')}
           </Link>
         </div>
       </main>
@@ -293,7 +311,7 @@ export default function ExpenseDetailPage({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <span className="inline-flex rounded-full bg-cyan-950/80 px-2.5 py-0.5 text-[10px] sm:text-xs font-semibold text-cyan-400 border border-cyan-800/40">
-                  {expense.category}
+                  {getCategoryText(expense.category)}
                 </span>
                 <h1 className="mt-2 sm:mt-3 text-xl sm:text-3xl font-extrabold tracking-tight text-white">
                   {expense.expense_name}
@@ -301,7 +319,7 @@ export default function ExpenseDetailPage({
               </div>
 
               <div className="text-left sm:text-right">
-                <p className="text-[10px] sm:text-xs text-slate-400 uppercase tracking-widest">Total Amount</p>
+                <p className="text-[10px] sm:text-xs text-slate-400 uppercase tracking-widest">{t('expenseDetailTotalAmount')}</p>
                 <p className="mt-1 text-lg sm:text-3xl font-black text-white">
                   {formatIDR(expense.amount)}
                 </p>
@@ -315,7 +333,7 @@ export default function ExpenseDetailPage({
                     className={`h-1.2 w-1.2 sm:h-1.5 sm:w-1.5 rounded-full ${isCompleted ? "bg-green-400" : "bg-amber-400"
                       }`}
                   />
-                  {expense.status}
+                  {getStatusText(expense.status)}
                 </span>
               </div>
             </div>
@@ -323,7 +341,7 @@ export default function ExpenseDetailPage({
             {expense.expense_details && (
               <div className="mt-4 sm:mt-6 border-t border-slate-800/80 pt-4 sm:pt-6">
                 <h3 className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Details / Notes
+                  {t('expenseDetailDetails')}
                 </h3>
                 <p className="mt-1.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
                   {expense.expense_details}
@@ -334,15 +352,15 @@ export default function ExpenseDetailPage({
 
           {/* Card 2: Items List */}
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 backdrop-blur-xl">
-            <h2 className="text-sm sm:text-lg font-bold text-white mb-3 sm:mb-4">Item Breakdown</h2>
+            <h2 className="text-sm sm:text-lg font-bold text-white mb-3 sm:mb-4">{t('expenseDetailItemsList')}</h2>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-slate-800 text-[10px] sm:text-xs uppercase tracking-wider text-slate-400 font-bold">
-                    <th className="py-2 sm:py-3 px-1.5 sm:px-2">Item Name</th>
-                    <th className="py-2 sm:py-3 px-1.5 sm:px-2 text-center">Qty</th>
-                    <th className="py-2 sm:py-3 px-1.5 sm:px-2 text-right">Total Price</th>
+                    <th className="py-2 sm:py-3 px-1.5 sm:px-2">{t('expenseFormItemName')}</th>
+                    <th className="py-2 sm:py-3 px-1.5 sm:px-2 text-center">{t('expenseFormQuantity') || 'Qty'}</th>
+                    <th className="py-2 sm:py-3 px-1.5 sm:px-2 text-right">{t('expenseFormTotalPrice')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 text-xs sm:text-sm">
@@ -369,7 +387,7 @@ export default function ExpenseDetailPage({
         <Link
           href={`/expenses/${expense.id}/edit`}
           className="flex h-10 w-10 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-cyan-500 text-white shadow-lg shadow-cyan-500/20 transition duration-300 hover:scale-110 hover:bg-cyan-400 active:scale-95"
-          aria-label="Edit Expense"
+          aria-label={t('expenseDetailEdit')}
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -394,7 +412,7 @@ export default function ExpenseDetailPage({
           onClick={handleDelete}
           disabled={isDeleting}
           className="flex h-10 w-10 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg shadow-red-600/20 transition duration-300 hover:scale-110 hover:bg-red-500 active:scale-95 disabled:opacity-50"
-          aria-label="Delete Expense"
+          aria-label={t('expenseDetailDelete')}
         >
           {isDeleting ? (
             <span className="loading loading-spinner loading-xs sm:loading-sm" />

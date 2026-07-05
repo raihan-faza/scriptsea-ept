@@ -35,3 +35,29 @@ export interface XlsxTemplateData {
   expenses: ExpenseRow[];
   total_price: number;
 }
+
+/** A row in one of the KKN P-3 expense category sections */
+export interface KknExpenseRow {
+  no: number | string;
+  tanggal: string;
+  uraian: string;
+  no_nota: string;
+  penerimaan: number | string;
+  pengeluaran: number | string;
+  jumlah?: number | string;
+  saldo: number | string;
+}
+
+/** Top-level data object fed into the KKN P-3 xlsx-template */
+export interface KknTemplateData {
+  buku_kas: KknExpenseRow[];
+  honorarium: KknExpenseRow[];
+  biaya_pengiriman: KknExpenseRow[];
+  biaya_pulsa: KknExpenseRow[];
+  biaya_lain_lain: KknExpenseRow[];
+  total_honorarium: number;
+  total_pengiriman: number;
+  total_pulsa: number;
+  total_lain_lain: number;
+  grand_total: number;
+}

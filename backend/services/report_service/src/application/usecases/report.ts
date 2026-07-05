@@ -45,9 +45,12 @@ import {
   GetUserRequest,
   GetUserResponse,
 } from "../../../pb/user.js";
+import { WalletServiceClient } from "../../../pb/wallet.js";
 import {
   type ExpenseRow,
   type XlsxTemplateData,
+  type KknExpenseRow,
+  type KknTemplateData,
 } from "../../interfaces/report_interface.js";
 import { promisify } from "util";
 import { Metadata } from "@grpc/grpc-js";
@@ -100,12 +103,10 @@ export function buildTemplateData(
     const amount = Number(expense.amount);
     const items = expense.expenseItems ?? [];
 
-    // Case 1 & 2: no items at all
     if (items.length === 0) {
       return [{ ...base, item_name: "", item_quantity: 0, total_price: amount }];
     }
 
-    // Separate "real" items (have at least a name or a price) from ghost items
     const realItems = items.filter(
       (it) => it.itemName?.trim() || Number(it.totalPrice) > 0 || Number(it.itemQuantity) > 0,
     );
@@ -119,7 +120,6 @@ export function buildTemplateData(
       total_price: Number(item.totalPrice),
     }));
 
-    // If there were ghost items and there's a remainder, emit one extra row
     const hasGhosts = items.length > realItems.length;
     if (hasGhosts && remainder > 0) {
       rows.push({ ...base, item_name: "", item_quantity: 0, total_price: remainder });
@@ -134,12 +134,144 @@ export function buildTemplateData(
   };
 }
 
+export const DEFAULT_HONORARIUM_KEYWORDS = ["honorarium", "honor"];
+export const DEFAULT_PENGIRIMAN_KEYWORDS = ["pengiriman", "kirim", "ekspedisi", "ongkir", "ongkos kirim"];
+export const DEFAULT_PULSA_KEYWORDS = ["pulsa", "kuota", "internet", "data"];
+
+function matchesKeywords(text: string, keywords: string[]): boolean {
+  const lower = text.toLowerCase();
+  return keywords.some((kw) => lower.includes(kw.toLowerCase()));
+}
+
+function formatIndonesianDate(dateStr: string): string {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function buildKknTemplateData(
+  expenses: Expense[],
+  honorariumKeywords: string[],
+  pengirimanKeywords: string[],
+  pulsaKeywords: string[],
+  receiptPattern: string,
+  initialSaldo: number,
+): KknTemplateData {
+  const honorarium: Expense[] = [];
+  const biaya_pengiriman: Expense[] = [];
+  const biaya_pulsa: Expense[] = [];
+  const biaya_lain_lain: Expense[] = [];
+
+  // Group all expenses first
+  for (const exp of expenses) {
+    const searchText = `${exp?.expenseName ?? ""} ${exp?.expenseDetails ?? ""}`;
+    if (matchesKeywords(searchText, honorariumKeywords)) {
+      honorarium.push(exp);
+    } else if (matchesKeywords(searchText, pengirimanKeywords)) {
+      biaya_pengiriman.push(exp);
+    } else if (matchesKeywords(searchText, pulsaKeywords)) {
+      biaya_pulsa.push(exp);
+    } else {
+      biaya_lain_lain.push(exp);
+    }
+  }
+
+  // Sort each group internally by date
+  const sortByDate = (a: Expense, b: Expense) => {
+    return new Date(a.date ?? "").getTime() - new Date(b.date ?? "").getTime();
+  };
+
+  honorarium.sort(sortByDate);
+  biaya_pengiriman.sort(sortByDate);
+  biaya_pulsa.sort(sortByDate);
+  biaya_lain_lain.sort(sortByDate);
+
+  // Maintain global counters for sequential Saldo and No
+  let currentSaldo = initialSaldo;
+  let noCounter = 2; // Row 1 is reserved for initial Penerimaan in the template
+  let notaCounter = 1;
+
+  const buku_kas: KknExpenseRow[] = [];
+  let total_honorarium = 0;
+  let total_pengiriman = 0;
+  let total_pulsa = 0;
+  let total_lain_lain = 0;
+
+  const processCategory = (categoryExpenses: Expense[], outArray: KknExpenseRow[], addTotal: (num: number) => void) => {
+    if (categoryExpenses.length === 0) {
+      // Dummy row for empty category so the template header isn't stranded
+      outArray.push({
+        no: "",
+        tanggal: "",
+        uraian: "",
+        no_nota: "",
+        penerimaan: "",
+        pengeluaran: "",
+        jumlah: "",
+        saldo: currentSaldo, // Carry over the balance so it doesn't look wrong
+      });
+      return;
+    }
+
+    for (const exp of categoryExpenses) {
+      console.log("expenseAmountBeforeFormat", exp.amount);
+      const pengeluaran = Number(exp.amount) || 0;
+      console.log("expenseAmountAfterFormat", pengeluaran);
+      currentSaldo -= pengeluaran;
+      addTotal(pengeluaran);
+
+      const row: KknExpenseRow = {
+        no: noCounter++,
+        tanggal: formatIndonesianDate(exp.date ?? ""),
+        uraian: exp.expenseName ?? "",
+        no_nota: receiptPattern ? `${receiptPattern}-${notaCounter.toString().padStart(3, '0')}` : "-",
+        penerimaan: "-", // Expenses always have "-" in Penerimaan
+        pengeluaran,
+        jumlah: pengeluaran, // Fallback in case template still uses ${jumlah}
+        saldo: currentSaldo,
+      };
+
+      outArray.push(row);
+      buku_kas.push(row);
+      notaCounter++;
+    }
+  };
+
+  const honorariumOut: KknExpenseRow[] = [];
+  const pengirimanOut: KknExpenseRow[] = [];
+  const pulsaOut: KknExpenseRow[] = [];
+  const lainLainOut: KknExpenseRow[] = [];
+
+  // Process in the EXACT order they appear in the template to ensure monotonic counters
+  processCategory(honorarium, honorariumOut, (val) => total_honorarium += val);
+  processCategory(biaya_pengiriman, pengirimanOut, (val) => total_pengiriman += val);
+  processCategory(biaya_pulsa, pulsaOut, (val) => total_pulsa += val);
+  processCategory(biaya_lain_lain, lainLainOut, (val) => total_lain_lain += val);
+
+  return {
+    buku_kas,
+    honorarium: honorariumOut,
+    biaya_pengiriman: pengirimanOut,
+    biaya_pulsa: pulsaOut,
+    biaya_lain_lain: lainLainOut,
+    total_honorarium,
+    total_pengiriman,
+    total_pulsa,
+    total_lain_lain,
+    grand_total: total_honorarium + total_pengiriman + total_pulsa + total_lain_lain,
+  };
+}
+
 export class ReportUsecase {
   constructor(
     private expenseGrpcClient: ExpenseServiceClient,
     private userGrpcClient: UserServiceClient,
+    private walletGrpcClient: WalletServiceClient,
   ) {
     this.ensureDefaultTemplate();
+    this.ensureKknP3Template();
   }
 
   private ensureDefaultTemplate = async () => {
@@ -161,12 +293,35 @@ export class ReportUsecase {
     }
   };
 
+  private ensureKknP3Template = async () => {
+    try {
+      const filePath = join(process.cwd(), "kkn_p3_template.xlsx");
+      const fileBuffer = readFileSync(filePath);
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: `templates/kkn_p3.xlsx`,
+          Body: fileBuffer,
+          ContentType:
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        })
+      );
+      console.log("Uploaded kkn_p3_template.xlsx to S3 as templates/kkn_p3.xlsx");
+    } catch (err) {
+      console.error("Failed to upload KKN P-3 template to S3 (file may not exist yet):", err);
+    }
+  };
+
   generateReport = async (
     request: GenerateReportRequest,
   ): Promise<GenerateReportResponse> => {
+    const isKknP3 = request.templateName === "kkn_p3";
+
     // 1. Fetch the template from object storage
     let templateKey = `templates/test_template.xlsx`;
-    if (request.templateName && request.templateName !== "default" && request.templateName !== "test_template") {
+    if (isKknP3) {
+      templateKey = `templates/kkn_p3.xlsx`;
+    } else if (request.templateName && request.templateName !== "default" && request.templateName !== "test_template") {
       templateKey = `templates/${request.walletId}/${request.templateName}.xlsx`;
     }
     const templateObject = await s3.send(
@@ -179,18 +334,77 @@ export class ReportUsecase {
       await templateObject.Body!.transformToByteArray(),
     );
 
-    // 2. Fetch expense + user data
-    const data = await this.fetchExpenseData(
-      request.walletId,
-      request.userId,
-      request.dateStart,
-      request.dateEnd,
+    // 2. Fetch expense data via gRPC
+    const metadata = new Metadata();
+    metadata.set("user_id", request.userId);
+    const expensesResponse = await this.getAllExpensesByWalletId(
+      { walletId: request.walletId },
+      metadata,
     );
-    console.dir(data, { depth: null, colors: true })
+    const allExpenses: Expense[] = expensesResponse.expenses;
 
-    // 3. Load template and substitute placeholders
+    const walletResponse = await this.getWallet({ walletId: request.walletId }, metadata);
+    const wallet = walletResponse.wallet;
+
+    // Reverse math to get Penerimaan (Initial Budget)
+    let totalAllExpenses = 0;
+    for (const exp of allExpenses) {
+      totalAllExpenses += Number(exp.amount);
+    }
+    const initialProjectBudget = Number(wallet.totalBalance) + totalAllExpenses;
+
+    // Filter expenses by date_start and date_end
+    const startDate = new Date(request.dateStart);
+    const endDate = new Date(request.dateEnd);
+    endDate.setHours(23, 59, 59, 999);
+
+    let expensesBeforeStart = 0;
+    const filteredExpenses: Expense[] = [];
+
+    for (const exp of allExpenses) {
+      const expDate = new Date(exp.date ?? "");
+      if (expDate < startDate) {
+        expensesBeforeStart += Number(exp.amount);
+      } else if (expDate >= startDate && expDate <= endDate) {
+        filteredExpenses.push(exp);
+      }
+    }
+
+    const initialSaldoForReport = initialProjectBudget - expensesBeforeStart;
+
+    // 3. Build template data and fill the correct sheet
     const template = new XlsxTemplate(templateBuffer);
-    template.substitute("Sheet1", data);
+
+    if (isKknP3) {
+      const honorariumKw = request.honorariumKeywords?.length
+        ? request.honorariumKeywords
+        : DEFAULT_HONORARIUM_KEYWORDS;
+      const pengirimanKw = request.pengirimanKeywords?.length
+        ? request.pengirimanKeywords
+        : DEFAULT_PENGIRIMAN_KEYWORDS;
+      const pulsaKw = request.pulsaKeywords?.length
+        ? request.pulsaKeywords
+        : DEFAULT_PULSA_KEYWORDS;
+      const receiptPattern = request.receiptPattern ?? "";
+
+      const kknData = buildKknTemplateData(
+        filteredExpenses,
+        honorariumKw,
+        pengirimanKw,
+        pulsaKw,
+        receiptPattern,
+        initialSaldoForReport
+      );
+      console.dir(kknData, { depth: null, colors: true });
+      template.substitute("Sheet1", kknData);
+    } else {
+      const categoriesResponse = await this.getAllCategories({ userId: request.userId }, metadata);
+      const categories: ExpenseCategory[] = categoriesResponse.expenseCategories;
+      const memberName = await this.getMemberName(request.userId);
+      const data = buildTemplateData(filteredExpenses, categories, memberName);
+      console.dir(data, { depth: null, colors: true });
+      template.substitute("Sheet1", data);
+    }
 
     // 4. Generate output buffer
     const output = template.generate({ type: "nodebuffer" }) as Buffer;
@@ -232,9 +446,25 @@ export class ReportUsecase {
       this.expenseGrpcClient.getAllExpensesByWalletId(
         request,
         metadata,
-        (err: any, res: any) => {
-          if (err) return reject(err);
-          resolve(res);
+        (error, response) => {
+          if (error) return reject(error);
+          resolve(response);
+        },
+      );
+    });
+  }
+
+  private getWallet(
+    request: { walletId: string },
+    metadata: Metadata,
+  ): Promise<any> {
+    return new Promise((resolve, reject) => {
+      this.walletGrpcClient.getWallet(
+        request,
+        metadata,
+        (error: any, response: any) => {
+          if (error) return reject(error);
+          resolve(response);
         },
       );
     });

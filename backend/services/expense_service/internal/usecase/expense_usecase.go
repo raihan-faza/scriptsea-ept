@@ -107,6 +107,7 @@ func (u *expenseUsecase) UpdateExpense(ctx context.Context, in *dto.UpdateExpens
 	// - berubahnya nambah atau ngurang angka total expensenya (wallet_service yang ngecek)
 	//	-- kalau nambah balancenya ngurang, kalau ngurang balancenya nambah(wallet_service yang ngecek)
 	var output *dto.UpdateExpenseOutput
+	var oldExpense *model.Expense
 	userId := ctx.Value("user_id").(string)
 	if userId == "" {
 		return nil, status.Errorf(codes.Unauthenticated, "ExpenseUsecase.UpdateExpense(): missing user id")
@@ -116,6 +117,26 @@ func (u *expenseUsecase) UpdateExpense(ctx context.Context, in *dto.UpdateExpens
 		existingExpense, err := u.expenseRepository.GetExpenseByID(txCtx, in.Expense.ID)
 		if err != nil {
 			return err
+		}
+
+		oldExpense = &model.Expense{
+			Id:             existingExpense.Id,
+			ExpenseName:    existingExpense.ExpenseName,
+			ExpenseDetails: existingExpense.ExpenseDetails,
+			UserId:         existingExpense.UserId,
+			WalletId:       existingExpense.WalletId,
+			CategoryId:     existingExpense.CategoryId,
+			Amount:         existingExpense.Amount,
+			Status:         existingExpense.Status,
+			Date:           existingExpense.Date,
+			IdempotencyKey: existingExpense.IdempotencyKey,
+			Category:       existingExpense.Category,
+			CreatedAt:      existingExpense.CreatedAt,
+			UpdatedAt:      existingExpense.UpdatedAt,
+		}
+		if existingExpense.ExpenseItems != nil {
+			oldExpense.ExpenseItems = make(model.ExpenseItems, len(existingExpense.ExpenseItems))
+			copy(oldExpense.ExpenseItems, existingExpense.ExpenseItems)
 		}
 
 		updatedExpense := mapper.ApplyUpdateExpenseInput(existingExpense, in)
@@ -133,21 +154,26 @@ func (u *expenseUsecase) UpdateExpense(ctx context.Context, in *dto.UpdateExpens
 	}
 
 	ctx = metadata.AppendToOutgoingContext(ctx, "user_id", userId)
-	_, err = u.walletService.RefundWalletMemberBalance(ctx, &walletPb.RefundWalletMemberBalanceRequest{
+	_, walletCallErr := u.walletService.RefundWalletMemberBalance(ctx, &walletPb.RefundWalletMemberBalanceRequest{
 		WalletId: in.Expense.WalletID,
 		Amount:   in.Expense.Amount,
 		UserId:   userId,
 	})
-	return output, err
+	if walletCallErr != nil {
+		revertErr := u.expenseRepository.UpdateExpense(ctx, oldExpense)
+		if revertErr != nil {
+			log.Printf("ExpenseUsecase.UpdateExpense(): failed to revert expense after wallet update failure: %v", revertErr)
+		}
+		return nil, walletCallErr
+	}
+	return output, nil
 }
 
 func (u *expenseUsecase) DeleteExpense(ctx context.Context, in *dto.DeleteExpenseInput) error {
 	// hal yang perlu di cek
 	// - expensenya beneran punya user yang minta bukan
 	// - balikin balance dari expense yang di delete
-	var expenseAmount int64
-	var walletId string
-	var expenseStatus string
+	var oldExpense *model.Expense
 	userId := ctx.Value("user_id").(string)
 	if userId == "" {
 		return status.Errorf(codes.Unauthenticated, "ExpenseUsecase.DeleteExpense(): missing user id")
@@ -158,9 +184,27 @@ func (u *expenseUsecase) DeleteExpense(ctx context.Context, in *dto.DeleteExpens
 		if err != nil {
 			return err
 		}
-		expenseAmount = expense.Amount
-		walletId = expense.WalletId
-		expenseStatus = expense.Status
+
+		oldExpense = &model.Expense{
+			Id:             expense.Id,
+			ExpenseName:    expense.ExpenseName,
+			ExpenseDetails: expense.ExpenseDetails,
+			UserId:         expense.UserId,
+			WalletId:       expense.WalletId,
+			CategoryId:     expense.CategoryId,
+			Amount:         expense.Amount,
+			Status:         expense.Status,
+			Date:           expense.Date,
+			IdempotencyKey: expense.IdempotencyKey,
+			Category:       expense.Category,
+			CreatedAt:      expense.CreatedAt,
+			UpdatedAt:      expense.UpdatedAt,
+		}
+		if expense.ExpenseItems != nil {
+			oldExpense.ExpenseItems = make(model.ExpenseItems, len(expense.ExpenseItems))
+			copy(oldExpense.ExpenseItems, expense.ExpenseItems)
+		}
+
 		if err := u.expenseRepository.DeleteExpense(txCtx, expense); err != nil {
 			return err
 		}
@@ -171,15 +215,21 @@ func (u *expenseUsecase) DeleteExpense(ctx context.Context, in *dto.DeleteExpens
 		return err
 	}
 
-	if expenseStatus == constant.StatusCompleted {
+	if oldExpense.Status == constant.StatusCompleted {
 		ctx = metadata.AppendToOutgoingContext(ctx, "user_id", userId)
 		log.Printf("userid from expense usecase.deleteexpense: %v", userId)
-		_, err = u.walletService.RefundWalletMemberBalance(ctx, &walletPb.RefundWalletMemberBalanceRequest{
-			WalletId: walletId,
-			Amount:   expenseAmount,
+		_, walletCallErr := u.walletService.RefundWalletMemberBalance(ctx, &walletPb.RefundWalletMemberBalanceRequest{
+			WalletId: oldExpense.WalletId,
+			Amount:   oldExpense.Amount,
 			UserId:   userId,
 		})
-		return err
+		if walletCallErr != nil {
+			revertErr := u.expenseRepository.CreateExpense(ctx, oldExpense)
+			if revertErr != nil {
+				log.Printf("ExpenseUsecase.DeleteExpense(): failed to restore deleted expense after wallet check failure: %v", revertErr)
+			}
+			return walletCallErr
+		}
 	}
 
 	return nil
