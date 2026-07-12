@@ -1,8 +1,8 @@
 # ScriptSea EPT
 
-**ScriptSea EPT (Expense Tracker)** is a web application designed to manage and track shared expenses for group activities, primarily **KKN (Kuliah Kerja Nyata)**.
+**ScriptSea EPT (Expense Tracker)** is a web application designed to manage and track shared expenses for group activities.
 
-In group activities like KKN, members often share expenses for logistics, transportation, food, and project materials. ScriptSea EPT helps groups **record expenses, track contributions, and maintain transparent financial records**, allowing every member to see how group funds are used.
+In group activities, members often share expenses for logistics, transportation, food, and project materials. ScriptSea EPT helps groups **record expenses, track contributions, and maintain transparent financial records**, allowing every member to see how group funds are used.
 
 ---
 
