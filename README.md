@@ -116,14 +116,3 @@ scriptsea-ept
 ### Infrastructure
 
 * Docker
-
----
-
-## Development Status
-
-This project is currently under development as part of a **final thesis project**.
-
----
-
-
-##### SEMANGAT GAMATU 👉👈
