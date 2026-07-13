@@ -1,6 +1,6 @@
-# ScriptSea EPT
+# Gruper EPT
 
-**ScriptSea EPT (Expense Tracker)** is a web application designed to manage and track shared expenses for group activities.
+**Gruper EPT (Expense Tracker)** is a web application designed to manage and track shared expenses for group activities.
 
 In group activities, members often share expenses for logistics, transportation, food, and project materials. ScriptSea EPT helps groups **record expenses, track contributions, and maintain transparent financial records**, allowing every member to see how group funds are used.
 
@@ -18,7 +18,7 @@ In group activities, members often share expenses for logistics, transportation,
 
 ## Architecture
 
-ScriptSea EPT is built using a **microservice architecture** to keep services modular, scalable, and maintainable.
+Gruper EPT is built using a **microservice architecture** to keep services modular, scalable, and maintainable.
 
 ### Frontend
 
@@ -80,7 +80,7 @@ The `infra` directory contains infrastructure-related configuration such as:
 ## Project Structure
 
 ```
-scriptsea-ept
+gruper
 │
 ├── frontend/            # Next.js application
 │
